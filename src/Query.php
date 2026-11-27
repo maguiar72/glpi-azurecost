@@ -1,0 +1,663 @@
+<?php
+
+namespace GlpiPlugin\Azurecost;
+
+use DateTimeImmutable;
+use InvalidArgumentException;
+
+/**
+ * Read side of the panel: every method returns plain arrays (sent as JSON by ajax/data.php).
+ * Array keys are part of the contract with public/js/azurecost.js.
+ */
+final class Query
+{
+    private const MONTH = "DATE_FORMAT(`day`,'%Y-%m')";
+
+    // ------------------------------------------------------------------ helpers
+    private static function today(): DateTimeImmutable
+    {
+        return new DateTimeImmutable('today');
+    }
+
+    private static function firstOfMonth(DateTimeImmutable $d, int $shift = 0): DateTimeImmutable
+    {
+        $first = $d->modify('first day of this month');
+        return $shift === 0 ? $first : $first->modify(sprintf('%+d months', $shift));
+    }
+
+    private static function date(string $value): string
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        if (!$d || $d->format('Y-m-d') !== $value) {
+            throw new InvalidArgumentException('invalid date');
+        }
+        return $value;
+    }
+
+    private static function str(array $q, string $key, int $max = 255): string
+    {
+        $value = $q[$key] ?? '';
+        return is_string($value) ? mb_substr(trim($value), 0, $max) : '';
+    }
+
+    /** [from, to] of the request; defaults to the current month. */
+    private static function period(array $q): array
+    {
+        $today = self::today();
+        $from = self::str($q, 'from') ?: self::firstOfMonth($today)->format('Y-m-d');
+        $to = self::str($q, 'to') ?: $today->format('Y-m-d');
+        return [self::date($from), self::date($to)];
+    }
+
+    public static function currency(array $q = []): string
+    {
+        $asked = strtoupper(self::str($q, 'currency', 10));
+        if ($asked !== '') {
+            return $asked;
+        }
+        $fixed = (string) Config::get('currency');
+        if ($fixed !== '') {
+            return $fixed;
+        }
+        $top = Db::value('SELECT `currency` FROM `' . Db::COSTS . '` GROUP BY `currency` ORDER BY SUM(`amount`) DESC LIMIT 1');
+        return $top ?: 'USD';
+    }
+
+    /** " AND subscription = ?" fragment + its parameters. */
+    private static function subFilter(string $subscription): array
+    {
+        return $subscription === '' ? ['', []] : [' AND `subscription` = ?', [$subscription]];
+    }
+
+    private static function f(mixed $v, int $decimals = 2): float
+    {
+        return round((float) $v, $decimals);
+    }
+
+    private static function pct(float $now, float $before): ?float
+    {
+        return $before != 0.0 ? round(($now / $before - 1) * 100, 1) : null;
+    }
+
+    private static function subscriptions(): array
+    {
+        return array_column(Db::rows('SELECT DISTINCT `subscription` s FROM `' . Db::COSTS . '` ORDER BY 1'), 's');
+    }
+
+    private static function lastCollections(): array
+    {
+        $last = Db::row('SELECT * FROM `' . Db::COLLECTIONS . '` ORDER BY `id` DESC LIMIT 1');
+        $ok = Db::value('SELECT `date_end` FROM `' . Db::COLLECTIONS . "` WHERE `status` IN ('ok','partial') ORDER BY `id` DESC LIMIT 1");
+        return [$last, Collector::local($ok)];
+    }
+
+    // ------------------------------------------------------------------ endpoints
+    public static function state(array $q): array
+    {
+        [$last, $ok] = self::lastCollections();
+        return [
+            'mode' => $last['mode'] ?? null,
+            'collecting' => Collector::state() !== null || Collector::requested(),
+            'progress' => Collector::progress(),
+            'paused' => Collector::paused(),
+            'empty' => $last === null,
+            'last_collection' => $last,
+            'last_collection_ok' => $ok,
+            'subscriptions' => self::subscriptions(),
+            'currency' => self::currency($q),
+        ];
+    }
+
+    public static function data(array $q): array
+    {
+        [$from, $to] = self::period($q);
+        $sub = self::str($q, 'subscription');
+        $currency = self::currency($q);
+        [$ws, $ps] = self::subFilter($sub);
+        $where = '`day` BETWEEN ? AND ? AND `currency` = ?' . $ws;
+        $params = array_merge([$from, $to, $currency], $ps);
+        $t = '`' . Db::COSTS . '`';
+
+        $group = static function (string $column, ?int $limit = null) use ($t, $where, $params): array {
+            $sql = "SELECT `{$column}` k, SUM(`amount`) v FROM {$t} WHERE {$where} GROUP BY `{$column}` ORDER BY v DESC";
+            if ($limit) {
+                $sql .= ' LIMIT ' . $limit;
+            }
+            return array_map(static fn ($r) => ['k' => $r['k'], 'v' => self::f($r['v'])], Db::rows($sql, $params));
+        };
+        $series = static fn (array $rows) => array_map(static fn ($r) => ['k' => $r['k'], 'v' => self::f($r['v'])], $rows);
+
+        $by_day = $series(Db::rows("SELECT `day` k, SUM(`amount`) v FROM {$t} WHERE {$where} GROUP BY `day` ORDER BY `day`", $params));
+        // months ignore the period but respect the subscription
+        $by_month = $series(Db::rows(
+            'SELECT ' . self::MONTH . " k, SUM(`amount`) v FROM {$t} WHERE `currency` = ?{$ws} GROUP BY k ORDER BY k",
+            array_merge([$currency], $ps)
+        ));
+
+        return [
+            'from' => $from, 'to' => $to, 'currency' => $currency,
+            'total' => self::f(Db::value("SELECT COALESCE(SUM(`amount`),0) FROM {$t} WHERE {$where}", $params)),
+            'days' => count($by_day),
+            'by_day' => $by_day, 'by_month' => $by_month,
+            'by_service' => $group('service', Config::int('top_services')),
+            'by_subscription' => $group('subscription'),
+            'by_group' => $group('resource_group', Config::int('top_groups')),
+            'alerts' => self::alerts($currency),
+            'commitments' => self::commitmentList($currency),
+        ];
+    }
+
+    public static function detail(array $q): array
+    {
+        return array_intersect_key(
+            self::data($q),
+            array_flip(['from', 'to', 'currency', 'by_service', 'by_subscription', 'by_group'])
+        );
+    }
+
+    /** Current month against the same stretch of the previous month (up to yesterday). */
+    private static function monthVariation(string $currency, string $sub): array
+    {
+        $cut = self::today()->modify('-1 day');
+        $start = self::firstOfMonth($cut);
+        $prev_end = $start->modify('-1 day');
+        $prev_start = self::firstOfMonth($prev_end);
+        $prev_cut = $prev_start->setDate(
+            (int) $prev_start->format('Y'),
+            (int) $prev_start->format('n'),
+            min((int) $cut->format('j'), (int) $prev_end->format('j'))
+        );
+        [$ws, $ps] = self::subFilter($sub);
+
+        $sum = static function (string $column, DateTimeImmutable $a, DateTimeImmutable $b) use ($currency, $ws, $ps): array {
+            $rows = Db::rows(
+                "SELECT `{$column}` k, SUM(`amount`) v FROM `" . Db::COSTS . "` WHERE `day` BETWEEN ? AND ? AND `currency` = ?{$ws} GROUP BY `{$column}`",
+                array_merge([$a->format('Y-m-d'), $b->format('Y-m-d'), $currency], $ps)
+            );
+            return array_column($rows, 'v', 'k');
+        };
+        $compare = static function (string $column, ?int $limit = null) use ($sum, $start, $cut, $prev_start, $prev_cut): array {
+            $now = $sum($column, $start, $cut);
+            $before = $sum($column, $prev_start, $prev_cut);
+            $items = [];
+            foreach (array_keys($now + $before) as $k) {
+                $a = self::f($now[$k] ?? 0);
+                $b = self::f($before[$k] ?? 0);
+                if ($a == 0.0 && $b == 0.0) {
+                    continue;
+                }
+                $items[] = ['k' => (string) $k, 'current' => $a, 'previous' => $b, 'delta' => round($a - $b, 2), 'pct' => self::pct($a, $b)];
+            }
+            usort($items, static fn ($x, $y) => abs($y['delta']) <=> abs($x['delta']));
+            return $limit ? array_slice($items, 0, $limit) : $items;
+        };
+
+        return [
+            'current' => [$start->format('Y-m-d'), $cut->format('Y-m-d')],
+            'previous' => [$prev_start->format('Y-m-d'), $prev_cut->format('Y-m-d')],
+            'service' => $compare('service', Config::int('variation_items')),
+            'subscription' => $compare('subscription'),
+        ];
+    }
+
+    /** Last closed months by service/group: monthly series and change of the last closed month. */
+    private static function trend(string $currency, string $sub, string $column): array
+    {
+        $n = Config::int('trend_months');
+        $today = self::today();
+        $months = [];
+        for ($i = $n; $i >= 1; $i--) {
+            $months[] = self::firstOfMonth($today, -$i)->format('Y-m');
+        }
+        [$ws, $ps] = self::subFilter($sub);
+        $rows = Db::rows(
+            "SELECT `{$column}` k, " . self::MONTH . ' m, SUM(`amount`) v FROM `' . Db::COSTS
+            . "` WHERE `day` >= ? AND `day` < ? AND `currency` = ?{$ws} GROUP BY `{$column}`, m",
+            array_merge([$months[0] . '-01', self::firstOfMonth($today)->format('Y-m-d'), $currency], $ps)
+        );
+        $series = [];
+        foreach ($rows as $r) {
+            $series[$r['k']] ??= array_fill_keys($months, 0.0);
+            $series[$r['k']][$r['m']] = (float) $r['v'];
+        }
+        $items = [];
+        foreach ($series as $k => $by_month) {
+            $v = array_map(static fn ($x) => round($x, 2), array_values($by_month));
+            $last = $v[count($v) - 1];
+            $before = $v[count($v) - 2];
+            $items[] = ['k' => (string) $k, 'series' => $v, 'total' => round(array_sum($v), 2),
+                'last' => $last, 'previous' => $before, 'pct' => self::pct($last, $before)];
+        }
+        usort($items, static fn ($x, $y) => $y['total'] <=> $x['total']);
+        return ['months' => $months, 'items' => array_slice($items, 0, Config::int('trend_items'))];
+    }
+
+    /** Each of the last 12 months against the same month of the previous year. */
+    private static function yearly(string $currency, string $sub): array
+    {
+        $today = self::today();
+        $first = self::firstOfMonth($today, -11);
+        [$ws, $ps] = self::subFilter($sub);
+        $totals = array_column(Db::rows(
+            'SELECT ' . self::MONTH . ' m, SUM(`amount`) v FROM `' . Db::COSTS . "` WHERE `day` >= ? AND `currency` = ?{$ws} GROUP BY m",
+            array_merge([$first->modify('-1 year')->format('Y-m-d'), $currency], $ps)
+        ), 'v', 'm');
+        $out = [];
+        for ($i = 0; $i < 12; $i++) {
+            $m = $first->modify("+{$i} months");
+            $k = $m->format('Y-m');
+            $a = self::f($totals[$k] ?? 0);
+            $b = self::f($totals[$m->modify('-1 year')->format('Y-m')] ?? 0);
+            $out[] = ['k' => $k, 'current' => $a, 'previous' => $b, 'delta' => round($a - $b, 2),
+                'pct' => self::pct($a, $b), 'partial' => $k === $today->format('Y-m')];
+        }
+        return $out;
+    }
+
+    public static function variation(array $q): array
+    {
+        $sub = self::str($q, 'subscription');
+        $currency = self::currency($q);
+        return [
+            'currency' => $currency,
+            'month' => self::monthVariation($currency, $sub),
+            'services' => self::trend($currency, $sub, 'service'),
+            'groups' => self::trend($currency, $sub, 'resource_group'),
+            'yearly' => self::yearly($currency, $sub),
+        ];
+    }
+
+    /** Monthly target per subscription (and total, key "*"): month spend, projection, status. */
+    public static function budgetList(string $currency): array
+    {
+        $today = self::today();
+        $start = self::firstOfMonth($today)->format('Y-m-d');
+        $cut = $today->modify('-1 day');
+        $days_in_month = (int) $today->format('t');
+        $targets = array_column(Db::rows('SELECT `subscription`, `amount` FROM `' . Db::BUDGETS . '`'), 'amount', 'subscription');
+        $out = [];
+        foreach (array_merge(['*'], self::subscriptions()) as $key) {
+            [$ws, $ps] = self::subFilter($key === '*' ? '' : $key);
+            $spent = (float) Db::value(
+                'SELECT COALESCE(SUM(`amount`),0) FROM `' . Db::COSTS . "` WHERE `day` >= ? AND `currency` = ?{$ws}",
+                array_merge([$start, $currency], $ps)
+            );
+            $projection = $spent;
+            if ($cut->format('Y-m-d') >= $start) {
+                $until = (float) Db::value(
+                    'SELECT COALESCE(SUM(`amount`),0) FROM `' . Db::COSTS . "` WHERE `day` BETWEEN ? AND ? AND `currency` = ?{$ws}",
+                    array_merge([$start, $cut->format('Y-m-d'), $currency], $ps)
+                );
+                $projection = max($spent, $until / (int) $cut->format('j') * $days_in_month);
+            }
+            $target = isset($targets[$key]) ? (float) $targets[$key] : null;
+            $status = !$target ? 'none' : ($spent > $target ? 'over' : ($projection > $target ? 'risk' : 'ok'));
+            $out[] = [
+                'k' => $key, 'name' => $key === '*' ? null : $key, 'target' => $target,
+                'spent' => round($spent, 2), 'projection' => round($projection, 2), 'status' => $status,
+                'pct' => $target ? round($spent / $target * 100, 1) : null,
+                'pct_projection' => $target ? round($projection / $target * 100, 1) : null,
+            ];
+        }
+        return $out;
+    }
+
+    public static function budgets(array $q): array
+    {
+        $currency = self::currency($q);
+        return ['currency' => $currency, 'budgets' => self::budgetList($currency)];
+    }
+
+    /**
+     * Prepaid commitments (e.g. Azure Prepayment credits): amount minus the cost collected since
+     * the start date, burn rate of the last closed months and the estimated exhaustion date.
+     */
+    public static function commitmentList(string $currency): array
+    {
+        $today = self::today();
+        $this_month = self::firstOfMonth($today);
+        $avg_months = Config::int('average_months');
+        $first_day = Db::value('SELECT MIN(`day`) FROM `' . Db::COSTS . '` WHERE `currency` = ?', [$currency]);
+        $out = [];
+        $contracts = [];
+        foreach (Db::rows('SELECT * FROM `' . Db::COMMITMENTS . '` ORDER BY `date_start`, `id`') as $c) {
+            $amount = (float) $c['amount'];
+            $start = $c['date_start'] ?: $first_day;
+            $floor = $start ?: '1970-01-01';
+            $consumed = (float) Db::value(
+                'SELECT COALESCE(SUM(`amount`),0) FROM `' . Db::COSTS . '` WHERE `currency` = ? AND `day` >= ?',
+                [$currency, $floor]
+            );
+            $recent = Db::rows(
+                'SELECT SUM(`amount`) v FROM `' . Db::COSTS . '` WHERE `currency` = ? AND `day` >= ? AND `day` < ? AND `day` >= ? GROUP BY ' . self::MONTH,
+                [$currency, self::firstOfMonth($today, -$avg_months)->format('Y-m-d'), $this_month->format('Y-m-d'), $floor]
+            );
+            $average = $recent ? array_sum(array_column($recent, 'v')) / count($recent) : 0.0;
+            $balance = $amount - $consumed;
+            $end = $c['date_end'] ? new DateTimeImmutable($c['date_end']) : null;
+            $runs_out = ($balance > 0 && $average > 0)
+                ? $today->modify('+' . (int) ($balance / $average * 30.4375) . ' days')->format('Y-m-d') : null;
+            $slack = null;
+            $months = null;
+            if ($end) {
+                $days_left = max((int) $today->diff($end)->format('%r%a'), 0);
+                $slack = $balance - $average * $days_left / 30.4375;
+                if ($c['date_start']) {
+                    $months = max((int) round((new DateTimeImmutable($c['date_start']))->diff($end)->days / 30.4375), 1);
+                }
+            }
+            $contracts_id = (int) ($c['contracts_id'] ?? 0);
+            $out[] = [
+                'id' => (int) $c['id'], 'name' => $c['name'], 'amount' => round($amount, 2),
+                'contracts_id' => $contracts_id,
+                'contract' => $contracts_id ? ($contracts[$contracts_id] ??= (string) \Dropdown::getDropdownName('glpi_contracts', $contracts_id)) : null,
+                'contract_url' => $contracts_id ? \Contract::getFormURLWithID($contracts_id) : null,
+                'start' => $start, 'start_set' => (bool) $c['date_start'], 'end' => $c['date_end'], 'months' => $months,
+                'consumed' => round($consumed, 2), 'balance' => round($balance, 2),
+                'pct' => $amount > 0 ? round($consumed / $amount * 100, 1) : 0.0,
+                'monthly_average' => round($average, 2), 'average_months' => $avg_months,
+                'runs_out' => $runs_out, 'slack_at_end' => $slack === null ? null : round($slack, 2),
+                'status' => $balance <= 0 ? 'depleted' : ($slack !== null && $slack < 0 ? 'risk' : 'ok'),
+            ];
+        }
+        return $out;
+    }
+
+    public static function commitments(array $q): array
+    {
+        $currency = self::currency($q);
+        return ['currency' => $currency, 'commitments' => self::commitmentList($currency)];
+    }
+
+    /** Human explanation of a collection error (raw text kept when unknown). */
+    private static function explain(?string $raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (str_contains($raw, 'IndirectCostDisabled')) {
+            return __('Cost visibility is disabled for account administrators (EA); the contract administrator must enable it.', 'azurecost');
+        }
+        if (preg_match('/HTTP 40[13]|AuthorizationFailed/', $raw)) {
+            return __('No permission: grant Reader and Cost Management Reader to the application on this subscription.', 'azurecost');
+        }
+        if (str_contains($raw, 'HTTP 429')) {
+            return __('Cost API rate limit reached; it will be retried on the next collection.', 'azurecost');
+        }
+        if (preg_match('/Remote end closed|timed out|Connection/', $raw)) {
+            return __('Connection interrupted; it will be retried on the next collection.', 'azurecost');
+        }
+        return mb_substr($raw, 0, 160);
+    }
+
+    /** One line per subscription: collection status, last day with cost and failure reason. */
+    private static function coverageList(): array
+    {
+        $extras = [];
+        foreach (Db::rows('SELECT * FROM `' . Db::EXTRA_STATUS . '`') as $r) {
+            $extras[$r['scope']][$r['kind']] = ['ok' => Collector::local($r['last_ok']), 'error' => self::explain($r['error'])];
+        }
+        $status = array_column(Db::rows('SELECT * FROM `' . Db::SCOPE_STATUS . '`'), null, 'scope');
+        $costs = array_column(Db::rows('SELECT `scope`, MAX(`day`) last_day, COUNT(*) n FROM `' . Db::COSTS . '` GROUP BY `scope`'), null, 'scope');
+        $out = [];
+        foreach (Db::rows('SELECT `subscription_id`, `name` FROM `' . Db::SUBSCRIPTIONS . '` ORDER BY `name`') as $s) {
+            $scope = '/subscriptions/' . $s['subscription_id'];
+            $st = $status[$scope] ?? null;
+            $has = (int) ($costs[$scope]['n'] ?? 0) > 0;
+            if ($st && $st['error']) {
+                $situation = $has ? 'warning' : 'error';
+            } elseif ($st && $st['last_ok']) {
+                $situation = $has ? 'ok' : 'empty';
+            } else {
+                $situation = $has ? 'ok' : 'waiting';
+            }
+            $out[] = [
+                'subscription' => $s['name'], 'id' => $s['subscription_id'], 'status' => $situation,
+                'last_day' => $costs[$scope]['last_day'] ?? null, 'rows' => (int) ($costs[$scope]['n'] ?? 0),
+                'last_ok' => Collector::local($st['last_ok'] ?? null), 'reason' => self::explain($st['error'] ?? null),
+                'extras' => $extras[$scope] ?? new \stdClass(),
+            ];
+        }
+        return $out;
+    }
+
+    public static function coverage(array $q): array
+    {
+        $collections = Db::rows(
+            'SELECT `id`, `date_start`, `date_end`, `mode`, `status`, `row_count`, SUBSTRING(COALESCE(`error`,\'\'),1,300) error FROM `'
+            . Db::COLLECTIONS . '` ORDER BY `id` DESC LIMIT ' . Config::int('collections_shown')
+        );
+        foreach ($collections as &$c) {
+            $c['date_start'] = Collector::local($c['date_start']);
+            $c['date_end'] = Collector::local($c['date_end']);
+        }
+        unset($c);
+        return ['coverage' => self::coverageList(), 'collections' => $collections, 'alerts' => Alert::active()];
+    }
+
+    /** Month boundaries of the requested period (resources and tags are stored per month). */
+    private static function monthRange(array $q): array
+    {
+        [$from, $to] = self::period($q);
+        return [substr($from, 0, 7) . '-01', substr($to, 0, 7) . '-01'];
+    }
+
+    public static function resources(array $q): array
+    {
+        [$m0, $m1] = self::monthRange($q);
+        $currency = self::currency($q);
+        [$ws, $ps] = self::subFilter(self::str($q, 'subscription'));
+        $where = '`month` BETWEEN ? AND ? AND `currency` = ?' . $ws;
+        $params = array_merge([$m0, $m1, $currency], $ps);
+        $search = mb_strtolower(self::str($q, 'search', 80));
+        if ($search !== '') {
+            $where .= " AND `resource` LIKE ? ESCAPE '|'";
+            $params[] = '%' . str_replace(['|', '%', '_'], ['||', '|%', '|_'], $search) . '%';
+        }
+        $t = '`' . Db::RESOURCES . '`';
+        $total = Db::row("SELECT COALESCE(SUM(`amount`),0) v, COUNT(DISTINCT `resource`, `scope`) n FROM {$t} WHERE {$where}", $params);
+        $limit = Config::int('top_resources');
+        $items = [];
+        foreach (Db::rows(
+            "SELECT `resource`, MAX(`service`) service, MAX(`resource_group`) grp, MAX(`subscription`) subscription, SUM(`amount`) v
+             FROM {$t} WHERE {$where} GROUP BY `resource`, `scope` ORDER BY v DESC LIMIT {$limit}",
+            $params
+        ) as $r) {
+            $type = '-';
+            $parts = explode('/providers/', $r['resource'], 2);
+            if (isset($parts[1])) {
+                $p = explode('/', $parts[1]);
+                $type = isset($p[1]) ? $p[0] . '/' . $p[1] : $p[0];
+            }
+            $name = substr($r['resource'], (int) strrpos($r['resource'], '/') + (str_contains($r['resource'], '/') ? 1 : 0));
+            $items[] = ['name' => $name, 'id' => $r['resource'], 'type' => $type, 'service' => $r['service'],
+                'group' => $r['grp'], 'subscription' => $r['subscription'], 'v' => self::f($r['v'])];
+        }
+        return [
+            'currency' => $currency, 'month_from' => $m0, 'month_to' => $m1,
+            'total' => self::f($total['v']), 'resources' => (int) $total['n'], 'limit' => $limit, 'items' => $items,
+            'no_data' => (int) Db::value("SELECT COUNT(*) FROM {$t}") === 0,
+        ];
+    }
+
+    public static function tags(array $q): array
+    {
+        [$m0, $m1] = self::monthRange($q);
+        $currency = self::currency($q);
+        [$ws, $ps] = self::subFilter(self::str($q, 'subscription'));
+        $where = '`month` BETWEEN ? AND ? AND `currency` = ?' . $ws;
+        $params = array_merge([$m0, $m1, $currency], $ps);
+        $next = (new DateTimeImmutable($m1))->modify('+1 month')->format('Y-m-d');
+        $total = (float) Db::value(
+            'SELECT COALESCE(SUM(`amount`),0) FROM `' . Db::COSTS . "` WHERE `day` >= ? AND `day` < ? AND `currency` = ?{$ws}",
+            array_merge([$m0, $next, $currency], $ps)
+        );
+        $t = '`' . Db::TAGS . '`';
+        $keys = array_map(
+            static fn ($r) => ['key' => $r['tag_key'], 'v' => self::f($r['v']), 'pct' => $total ? round((float) $r['v'] / $total * 100, 1) : null],
+            Db::rows("SELECT `tag_key`, SUM(`amount`) v FROM {$t} WHERE {$where} GROUP BY `tag_key` ORDER BY v DESC", $params)
+        );
+        $values = [];
+        $key = self::str($q, 'key');
+        if ($key !== '') {
+            $values = array_map(
+                static fn ($r) => ['k' => $r['tag_value'], 'v' => self::f($r['v'])],
+                Db::rows(
+                    "SELECT `tag_value`, SUM(`amount`) v FROM {$t} WHERE {$where} AND `tag_key` = ? GROUP BY `tag_value` ORDER BY v DESC LIMIT "
+                    . Config::int('top_tag_values'),
+                    array_merge($params, [$key])
+                )
+            );
+        }
+        return ['currency' => $currency, 'total' => round($total, 2), 'keys' => $keys, 'values' => $values];
+    }
+
+    /** Short translated summary of an Azure Advisor recommendation (original text kept otherwise). */
+    private static function advisorSummary(?string $text): string
+    {
+        $map = [
+            '/savings plan/i' => __('Consider a savings plan to get lower prices', 'azurecost'),
+            '/Fabric reservations/i' => __('Consider Microsoft Fabric reservations to save over pay-as-you-go', 'azurecost'),
+            '/virtual machine reserved instance/i' => __('Consider virtual machine reserved instances to save over on-demand prices', 'azurecost'),
+            '/right-size|resize|underutilized/i' => __('Resize or shut down underutilized resources', 'azurecost'),
+            '/unattached|unused|idle/i' => __('Remove unused resources (unattached disks or IP addresses)', 'azurecost'),
+        ];
+        foreach ($map as $pattern => $summary) {
+            if ($text && preg_match($pattern, $text)) {
+                return $summary;
+            }
+        }
+        return (string) $text;
+    }
+
+    public static function savings(array $q): array
+    {
+        $currency = self::currency($q);
+        [$ws, $ps] = self::subFilter(self::str($q, 'subscription'));
+        $params = array_merge([$currency], $ps);
+        $recs = [];
+        foreach (Db::rows('SELECT * FROM `' . Db::RECOMMENDATIONS . "` WHERE `currency` = ?{$ws} ORDER BY `annual_savings` DESC", $params) as $r) {
+            $recs[] = [
+                'subscription' => $r['subscription'], 'summary' => self::advisorSummary($r['problem']), 'original' => $r['problem'],
+                'type' => $r['type'], 'sku' => $r['sku'], 'term' => $r['term'], 'quantity' => $r['quantity'],
+                'impact' => $r['impact'], 'resource' => $r['resource'],
+                'annual' => self::f($r['annual_savings']), 'monthly' => self::f($r['monthly_savings']),
+            ];
+        }
+        $amortized = array_column(Db::rows(
+            "SELECT DATE_FORMAT(`month`,'%Y-%m') m, SUM(`amount`) v FROM `" . Db::AMORTIZED . "` WHERE `currency` = ?{$ws} GROUP BY m ORDER BY m",
+            $params
+        ), 'v', 'm');
+        $actual = array_column(Db::rows(
+            'SELECT ' . self::MONTH . ' m, SUM(`amount`) v FROM `' . Db::COSTS . "` WHERE `currency` = ?{$ws} GROUP BY m",
+            $params
+        ), 'v', 'm');
+        $months = [];
+        foreach (array_slice($amortized, -12, null, true) as $m => $v) {
+            $a = (float) ($actual[$m] ?? 0);
+            $months[] = ['k' => $m, 'actual' => round($a, 2), 'amortized' => self::f($v), 'delta' => round((float) $v - $a, 2)];
+        }
+        return [
+            'currency' => $currency, 'recommendations' => $recs, 'count' => count($recs),
+            'largest' => $recs ? max(array_column($recs, 'annual')) : 0.0, 'months' => $months,
+        ];
+    }
+
+    private static function alerts(string $currency): array
+    {
+        $budgets = self::budgetList($currency);
+        $statuses = array_column(self::commitmentList($currency), 'status');
+        $adv = Db::row('SELECT MAX(`annual_savings`) m, COUNT(*) n FROM `' . Db::RECOMMENDATIONS . '`');
+        return [
+            'commitment' => in_array('depleted', $statuses, true) ? 'depleted' : (in_array('risk', $statuses, true) ? 'risk' : null),
+            'budget_over' => count(array_filter($budgets, static fn ($b) => $b['status'] === 'over')),
+            'budget_risk' => count(array_filter($budgets, static fn ($b) => $b['status'] === 'risk')),
+            'annual_savings' => self::f($adv['m'] ?? 0), 'recommendations' => (int) ($adv['n'] ?? 0),
+            'collection_problems' => count(array_filter(self::coverageList(), static fn ($c) => in_array($c['status'], ['warning', 'error'], true))),
+        ];
+    }
+
+    /** Rows of the CSV export (header first). */
+    public static function export(array $q): array
+    {
+        [$from, $to] = self::period($q);
+        [$ws, $ps] = self::subFilter(self::str($q, 'subscription'));
+        $rows = [[
+            __('Day', 'azurecost'), __('Subscription', 'azurecost'), __('Service', 'azurecost'),
+            __('Resource group', 'azurecost'), __('Currency', 'azurecost'), __('Cost', 'azurecost'),
+        ]];
+        foreach (Db::rows(
+            'SELECT `day`, `subscription`, `service`, `resource_group`, `currency`, `amount` FROM `' . Db::COSTS
+            . "` WHERE `day` BETWEEN ? AND ?{$ws} ORDER BY `day`, `subscription`, `service`",
+            array_merge([$from, $to], $ps)
+        ) as $r) {
+            $r['amount'] = rtrim(rtrim($r['amount'], '0'), '.');
+            $rows[] = array_values($r);
+        }
+        return $rows;
+    }
+
+    // ------------------------------------------------------------------ write side
+    public static function saveBudget(string $subscription, ?float $amount): void
+    {
+        if ($subscription !== '*' && !Db::value('SELECT 1 FROM `' . Db::COSTS . '` WHERE `subscription` = ? LIMIT 1', [$subscription])) {
+            throw new InvalidArgumentException(__('Unknown subscription.', 'azurecost'));
+        }
+        if ($amount === null) {
+            Db::exec('DELETE FROM `' . Db::BUDGETS . '` WHERE `subscription` = ?', [$subscription]);
+            return;
+        }
+        if (!($amount > 0 && $amount < 1e12)) {
+            throw new InvalidArgumentException(__('Amount out of range.', 'azurecost'));
+        }
+        Db::exec(
+            'INSERT INTO `' . Db::BUDGETS . '` (`subscription`, `amount`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `amount` = VALUES(`amount`)',
+            [$subscription, $amount]
+        );
+    }
+
+    /** Creates ($id = 0) or updates a commitment; returns its id. */
+    public static function saveCommitment(int $id, string $name, float $amount, ?string $start, ?string $end): int
+    {
+        global $DB;
+
+        $name = mb_substr(trim($name), 0, 255);
+        if ($name === '') {
+            throw new InvalidArgumentException(__('The name is required.', 'azurecost'));
+        }
+        if (!($amount > 0 && $amount < 1e12)) {
+            throw new InvalidArgumentException(__('Amount out of range.', 'azurecost'));
+        }
+        $start = $start ? self::date($start) : null;
+        $end = $end ? self::date($end) : null;
+        if ($start && $end && $end <= $start) {
+            throw new InvalidArgumentException(__('The end date must be after the start date.', 'azurecost'));
+        }
+        $fields = ['name' => $name, 'amount' => $amount, 'date_start' => $start, 'date_end' => $end];
+        if ($id > 0) {
+            $DB->update(Db::COMMITMENTS, $fields, ['id' => $id]);
+            return $id;
+        }
+        $DB->insert(Db::COMMITMENTS, $fields);
+        return (int) $DB->insertId();
+    }
+
+    /** Links a commitment to a GLPI contract ($contracts_id = 0 unlinks it). */
+    public static function linkCommitment(int $id, int $contracts_id): void
+    {
+        global $DB;
+        if (!Db::value('SELECT 1 FROM `' . Db::COMMITMENTS . '` WHERE `id` = ?', [$id])) {
+            throw new InvalidArgumentException(__('Unknown commitment.', 'azurecost'));
+        }
+        if ($contracts_id > 0 && !Db::value('SELECT 1 FROM `glpi_contracts` WHERE `id` = ?', [$contracts_id])) {
+            throw new InvalidArgumentException(__('Unknown contract.', 'azurecost'));
+        }
+        $DB->update(Db::COMMITMENTS, ['contracts_id' => max(0, $contracts_id)], ['id' => $id]);
+    }
+
+    public static function deleteCommitment(int $id): void
+    {
+        global $DB;
+        $DB->delete(Db::COMMITMENTS, ['id' => $id]);
+    }
+}

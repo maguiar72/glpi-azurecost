@@ -1,0 +1,63 @@
+<link rel="stylesheet" href="{{ css_url }}">
+<div class="azc container-fluid">
+  {% for c in linked %}
+    <div class="card azc-card azc-item {{ c.status }}">
+      <div class="azc-item-head">
+        <strong>{{ c.name }}</strong>
+        <span class="azc-badge {{ c.status }}">{{ c.status == 'ok' ? __('On track', 'azurecost') : (c.status == 'risk' ? __('May run out before the end', 'azurecost') : __('Balance depleted', 'azurecost')) }}</span>
+      </div>
+      <div class="azc-track"><span class="azc-fill" style="width: {{ max(0, min(100, c.pct)) }}%"></span></div>
+      <div class="azc-grid">
+        <div class="azc-line"><span>{{ __('Commitment amount', 'azurecost') }}</span><strong>{{ c.amount_txt }}</strong></div>
+        <div class="azc-line"><span>{{ __('Consumed', 'azurecost') }}</span><strong>{{ c.consumed_txt }} ({{ c.pct }}%)</strong></div>
+        <div class="azc-line"><span>{{ __('Balance', 'azurecost') }}</span><strong>{{ c.balance_txt }}</strong></div>
+        <div class="azc-line"><span>{{ __('Term', 'azurecost') }}</span><strong>{{ c.start_set ? (c.start_txt ~ ' — ' ~ (c.end_txt ?: __('no end date', 'azurecost'))) : __('start date not set', 'azurecost') }}</strong></div>
+        <div class="azc-line"><span>{{ __('Monthly average (last %s closed months)', 'azurecost')|format(c.average_months) }}</span><strong>{{ c.monthly_average_txt }}</strong></div>
+        <div class="azc-line"><span>{{ __('Balance expected to run out on', 'azurecost') }}</span><strong>{{ c.balance <= 0 ? __('already depleted', 'azurecost') : (c.runs_out_txt ?: '—') }}</strong></div>
+        {% if c.slack_txt is not null %}
+          <div class="azc-line"><span>{{ c.slack_at_end >= 0 ? __('Estimated surplus at the end of the term', 'azurecost') : __('Estimated shortfall at the end of the term', 'azurecost') }}</span><strong>{{ c.slack_txt }}</strong></div>
+        {% endif %}
+      </div>
+      <p class="azc-item-text">{{ __('Consumption = actual cost of all collected subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice.', 'azurecost') }}</p>
+      <div class="azc-inline">
+        <a class="btn btn-sm btn-outline-secondary" href="{{ panel_url }}"><i class="ti ti-cloud-dollar"></i> {{ __('Open the panel', 'azurecost') }}</a>
+        {% if can_edit %}
+          <form method="post" action="{{ action }}" class="d-inline">
+            <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="contracts_id" value="{{ contract_id }}">
+            <input type="hidden" name="commitment_id" value="{{ c.id }}">
+            <button type="submit" name="unlink" value="1" class="btn btn-sm btn-outline-danger">{{ __('Unlink from this contract', 'azurecost') }}</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  {% else %}
+    <p class="azc-empty">{{ __('No Azure commitment is linked to this contract.', 'azurecost') }}</p>
+  {% endfor %}
+
+  {% if can_edit %}
+    <div class="card azc-card">
+      <h3>{{ __('Link an Azure commitment to this contract', 'azurecost') }}</h3>
+      {% if free %}
+        <form method="post" action="{{ action }}" class="azc-inline mb-3">
+          <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="contracts_id" value="{{ contract_id }}">
+          <select name="commitment_id" class="form-select form-select-sm w-auto" aria-label="{{ __('Commitments', 'azurecost') }}">
+            {% for c in free %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+          </select>
+          <button type="submit" name="link" value="1" class="btn btn-sm btn-primary">{{ __('Link the existing commitment', 'azurecost') }}</button>
+        </form>
+      {% endif %}
+      <form method="post" action="{{ action }}" class="azc-inline">
+        <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="contracts_id" value="{{ contract_id }}">
+        <input type="text" name="name" class="form-control form-control-sm azc-wide" required value="{{ suggestion.name }}" title="{{ __('Name', 'azurecost') }}" aria-label="{{ __('Name', 'azurecost') }}">
+        <input type="number" step="0.01" min="0" name="amount" class="form-control form-control-sm" required value="{{ suggestion.amount }}" placeholder="{{ __('Commitment amount', 'azurecost') }}" title="{{ __('Commitment amount', 'azurecost') }}" aria-label="{{ __('Commitment amount', 'azurecost') }}">
+        <input type="date" name="start" class="form-control form-control-sm" value="{{ suggestion.start }}" title="{{ __('Start date', 'azurecost') }}" aria-label="{{ __('Start date', 'azurecost') }}">
+        <input type="date" name="end" class="form-control form-control-sm" value="{{ suggestion.end }}" title="{{ __('End date', 'azurecost') }}" aria-label="{{ __('End date', 'azurecost') }}">
+        <button type="submit" name="create" value="1" class="btn btn-sm btn-primary">{{ __('Create a commitment from this contract', 'azurecost') }}</button>
+      </form>
+      <p class="azc-hint mt-2 mb-0">{{ __('Name, dates and amount are suggested from the contract (the amount is the sum of its costs) and can be changed.', 'azurecost') }}</p>
+    </div>
+  {% endif %}
+</div>

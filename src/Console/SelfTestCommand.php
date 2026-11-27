@@ -1,0 +1,509 @@
+<?php
+
+namespace GlpiPlugin\Azurecost\Console;
+
+use Glpi\Application\View\TemplateRenderer;
+use Glpi\Console\AbstractCommand;
+use GlpiPlugin\Azurecost\Config;
+use GlpiPlugin\Azurecost\Alert;
+use GlpiPlugin\Azurecost\Collector;
+use GlpiPlugin\Azurecost\Cost;
+use GlpiPlugin\Azurecost\Db;
+use GlpiPlugin\Azurecost\Demo;
+use GlpiPlugin\Azurecost\Panel;
+use GlpiPlugin\Azurecost\Query;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
+
+/**
+ * php bin/console plugins:azurecost:selftest
+ * Checks the installation and exercises every query and screen with demonstration data inside
+ * a transaction that is rolled back: nothing is persisted and existing data is not touched.
+ */
+class SelfTestCommand extends AbstractCommand
+{
+    private int $failures = 0;
+    private OutputInterface $out;
+
+    protected function configure()
+    {
+        parent::configure();
+        $this->setName('plugins:azurecost:selftest')
+            ->setDescription('Self-test of the Azure Cost plugin (no network, nothing persisted)');
+    }
+
+    private function check(string $label, callable $test): void
+    {
+        try {
+            $result = $test();
+            $ok = $result === true || $result === null;
+            $detail = is_string($result) ? $result : '';
+        } catch (Throwable $e) {
+            $ok = false;
+            $detail = get_class($e) . ': ' . $e->getMessage();
+        }
+        $this->failures += $ok ? 0 : 1;
+        $this->out->writeln(($ok ? '<info>ok</info>   ' : '<error>FAIL</error> ') . $label . ($ok || $detail === '' ? '' : " — {$detail}"));
+    }
+
+    /**
+     * Simulated Azure: token, subscriptions, cost queries (with one throttled answer and one
+     * paginated answer), tag names and Advisor. No network is used.
+     */
+    private function fakeAzure(array &$log): callable
+    {
+        $throttled = false;
+        $paged = false;
+        return static function (string $method, string $url, array $headers, ?string $body) use (&$log, &$throttled, &$paged): array {
+            $json = static fn (array $data, int $status = 200, array $h = []) => ['status' => $status, 'headers' => $h, 'body' => json_encode($data)];
+            $log[] = $method . ' ' . preg_replace('/\?.*$/', '', $url);
+            if (str_contains($url, 'login.microsoftonline.com')) {
+                return str_contains((string) $body, 'client_secret=') ? $json(['access_token' => 'fake', 'expires_in' => 3600]) : $json(['error' => 'invalid_client'], 401);
+            }
+            if (($headers['Authorization'] ?? '') !== 'Bearer fake') {
+                return $json(['error' => 'no token'], 401);
+            }
+            if (str_contains($url, '/subscriptions?')) {
+                return $json(['value' => [
+                    ['subscriptionId' => 'aaaa', 'displayName' => 'Fake A', 'state' => 'Enabled'],
+                    ['subscriptionId' => 'bbbb', 'displayName' => 'Fake B', 'state' => 'Enabled'],
+                    ['subscriptionId' => 'cccc', 'displayName' => 'Fake disabled', 'state' => 'Disabled'],
+                ]]);
+            }
+            if (str_contains($url, '/tagNames')) {
+                return $json(['value' => [['tagName' => 'system'], ['tagName' => 'ignored']]]);
+            }
+            if (str_contains($url, 'Microsoft.Advisor')) {
+                return $json(['value' => [['name' => 'rec-1', 'properties' => ['impact' => 'High', 'impactedField' => 'vm', 'impactedValue' => 'vm-01',
+                    'shortDescription' => ['problem' => 'Right-size underutilized virtual machines'],
+                    'extendedProperties' => ['annualSavingsAmount' => '120.5', 'savingsAmount' => '10.04', 'savingsCurrency' => 'USD']]]]]);
+            }
+            if (str_contains($url, 'Microsoft.CostManagement/query')) {
+                if (!$throttled) {
+                    $throttled = true;
+                    return $json(['error' => 'too many requests'], 429, ['Retry-After' => '1']);
+                }
+                if (str_contains($url, 'page=2')) {
+                    return $json(['properties' => ['columns' => [['name' => 'Cost'], ['name' => 'UsageDate'], ['name' => 'ServiceName'], ['name' => 'ResourceGroupName'], ['name' => 'Currency']],
+                        'rows' => [[1.0, 20200101, 'Paged', 'RG-Paged', 'USD']]]]);
+                }
+                $q = json_decode((string) $body, true);
+                if (!isset($q['timePeriod'])) {
+                    return $json(['properties' => ['columns' => [['name' => 'Cost']], 'rows' => [[1.0]]]]);   // connection test
+                }
+                $from = new \DateTimeImmutable(substr($q['timePeriod']['from'], 0, 10));
+                $to = new \DateTimeImmutable(substr($q['timePeriod']['to'], 0, 10));
+                $group = $q['dataset']['grouping'];
+                if ($q['dataset']['granularity'] === 'Daily') {
+                    $rows = [];
+                    for ($d = $from; $d <= $to; $d = $d->modify('+1 day')) {
+                        $rows[] = [10.0, (int) $d->format('Ymd'), 'Virtual Machines', 'RG-One', 'USD'];
+                        $rows[] = [2.5, (int) $d->format('Ymd'), 'Storage', 'rg-one', 'USD'];
+                        $rows[] = [0.5, (int) $d->format('Ymd'), 'Storage', 'RG-ONE', 'USD'];   // same group in another case: must be added up
+                    }
+                    $props = ['columns' => [['name' => 'Cost'], ['name' => 'UsageDate'], ['name' => 'ServiceName'], ['name' => 'ResourceGroupName'], ['name' => 'Currency']], 'rows' => $rows];
+                    if (!$paged) {
+                        $paged = true;
+                        $props['nextLink'] = $url . '&page=2';
+                    }
+                    return $json(['properties' => $props]);
+                }
+                $month = $to->format('Y-m-01') . 'T00:00:00';
+                if ($group[0]['type'] === 'TagKey') {
+                    return $json(['properties' => ['columns' => [['name' => 'Cost'], ['name' => 'BillingMonth'], ['name' => 'TagKey'], ['name' => 'TagValue'], ['name' => 'Currency']],
+                        'rows' => [[7.0, $month, 'system', 'erp', 'USD'], [3.0, $month, 'system', '', 'USD']]]]);
+                }
+                if ($group[0]['name'] === 'ResourceId') {
+                    return $json(['properties' => ['columns' => [['name' => 'Cost'], ['name' => 'BillingMonth'], ['name' => 'ResourceId'], ['name' => 'ServiceName'], ['name' => 'Currency']],
+                        'rows' => [[9.0, $month, '/subscriptions/x/resourceGroups/RG-One/providers/Microsoft.Compute/virtualMachines/VM-01', 'Virtual Machines', 'USD']]]]);
+                }
+                return $json(['properties' => ['columns' => [['name' => 'Cost'], ['name' => 'BillingMonth'], ['name' => 'ServiceName'], ['name' => 'Currency']],
+                    'rows' => [[8.0, $month, 'Virtual Machines', 'USD']]]]);
+            }
+            return $json(['error' => 'unexpected ' . $url], 404);
+        };
+    }
+
+    /** Contract link and alerts, on the demonstration data loaded by the caller. */
+    private function phase3Checks(): void
+    {
+        global $CFG_GLPI, $DB;
+
+        $contract = new \Contract();
+        $cid = (int) $contract->add(['name' => 'Self-test contract', 'num' => '001/2026', 'entities_id' => 0, 'begin_date' => date('Y-m-d', strtotime('-40 days')), 'duration' => 12]);
+        $this->check('contract: suggestion from the contract', static function () use ($contract, $cid) {
+            $DB = $GLOBALS['DB'];
+            $DB->insert('glpi_contractcosts', ['contracts_id' => $cid, 'name' => 'x', 'cost' => 1500.5, 'entities_id' => 0]);
+            $contract->getFromDB($cid);
+            $s = \GlpiPlugin\Azurecost\ContractTab::suggestion($contract);
+            return ($s['name'] === 'Self-test contract (001/2026)' && abs($s['amount'] - 1500.5) < 0.01 && $s['start'] && $s['end'] > $s['start']) ?: json_encode($s);
+        });
+        $commitment = Query::saveCommitment(0, 'Self-test linked', 1e9, date('Y-m-d', strtotime('-40 days')), date('Y-m-d', strtotime('+300 days')));
+        $this->check('contract: link, tab content and unlink', static function () use ($contract, $cid, $commitment) {
+            Query::linkCommitment($commitment, $cid);
+            $c = array_values(array_filter(Query::commitments([])['commitments'], static fn ($x) => $x['id'] === $commitment))[0];
+            $html = \GlpiPlugin\Azurecost\ContractTab::render($contract);
+            Query::linkCommitment($commitment, 0);
+            $after = \GlpiPlugin\Azurecost\ContractTab::render($contract);
+            return ($c['contracts_id'] === $cid && $c['contract'] === 'Self-test contract' && str_contains($html, 'Self-test linked') && str_contains($html, 'azc-fill')
+                && !str_contains($after, 'azc-fill')) ?: 'unexpected tab';
+        });
+        $this->check('contract: unknown contract refused', static function () use ($commitment) {
+            try {
+                Query::linkCommitment($commitment, 99999999);
+            } catch (\InvalidArgumentException) {
+                return true;
+            }
+            return 'accepted';
+        });
+        Query::deleteCommitment($commitment);
+
+        $this->check('alerts: notification and template are installed', static fn () => countElementsInTable('glpi_notifications', ['itemtype' => Alert::class, 'event' => 'alert']) === 1
+            && countElementsInTable('glpi_notificationtemplates', ['itemtype' => Alert::class]) === 1
+            && countElementsInTable('glpi_notificationtargets', ['notifications_id' => (int) Db::value('SELECT `id` FROM `glpi_notifications` WHERE `itemtype` = ?', [Alert::class])]) === 2
+            ?: 'notification objects missing');
+        $DB->doQuery('DELETE FROM `' . Db::ALERTS . '`');
+        \Config::setConfigurationValues(Config::CONTEXT, ['alerts_enabled' => 1, 'alert_budget' => 1, 'alert_commitment' => 1, 'alert_collection' => 1, 'renotify_days' => 7]);
+        // notifications switched on in memory only, to see the e-mails being queued
+        $saved = [$CFG_GLPI['use_notifications'] ?? 0, $CFG_GLPI['notifications_mailing'] ?? 0, $CFG_GLPI['admin_email'] ?? ''];
+        [$CFG_GLPI['use_notifications'], $CFG_GLPI['notifications_mailing'], $CFG_GLPI['admin_email']] = [1, 1, 'admin@example.org'];
+        $queued = static fn (): int => countElementsInTable('glpi_queuednotifications', ['itemtype' => Alert::class]);
+        $this->check('alerts: nothing to report on healthy data', static fn () => Alert::evaluate() === ['new' => 0, 'closed' => 0, 'repeated' => 0, 'active' => 0] ?: json_encode(Alert::current()));
+        $this->check('alerts: budget exceeded and depleted commitment raise alerts and queue e-mails', static function () use ($queued) {
+            $before = $queued();
+            Query::saveBudget('*', 1.0);
+            Query::saveCommitment(0, 'Self-test depleted', 100.0, date('Y-m-d', strtotime('-60 days')), null);
+            $r = Alert::evaluate();
+            $kinds = array_column(Alert::active(), 'kind');
+            sort($kinds);
+            $mail = Db::row('SELECT `name`, `body_text`, `recipient` FROM `glpi_queuednotifications` WHERE `itemtype` = ? ORDER BY `id` DESC LIMIT 1', [Alert::class]);
+            return ($r['new'] === 2 && $kinds === ['budget_over', 'commitment_depleted'] && $queued() - $before === 2
+                && $mail && $mail['recipient'] === 'admin@example.org' && str_contains((string) $mail['body_text'], 'dashboard.php') && !str_contains((string) $mail['body_text'], '##'))
+                ?: json_encode([$r, $kinds, $queued() - $before, $mail]);
+        });
+        $this->check('alerts: not repeated while fresh, repeated after the configured days', static function () use ($queued) {
+            $before = $queued();
+            $same = Alert::evaluate();
+            Db::exec('UPDATE `' . Db::ALERTS . '` SET `date_notified` = ? WHERE `kind` = ?', [date('Y-m-d H:i:s', strtotime('-8 days')), 'budget_over']);
+            $again = Alert::evaluate();
+            return ($same['new'] === 0 && $same['repeated'] === 0 && $again['repeated'] === 1 && $queued() - $before === 1) ?: json_encode([$same, $again, $queued() - $before]);
+        });
+        $this->check('alerts: closed when the situation ends; kinds can be switched off', static function () {
+            Query::saveBudget('*', null);
+            $r = Alert::evaluate();
+            \Config::setConfigurationValues(Config::CONTEXT, ['alert_commitment' => 0]);
+            $off = Alert::evaluate();
+            \Config::setConfigurationValues(Config::CONTEXT, ['alert_commitment' => 1, 'alerts_enabled' => 0]);
+            $disabled = Alert::evaluate();
+            return ($r['closed'] === 1 && $r['active'] === 1 && $off['closed'] === 1 && $off['active'] === 0 && $disabled['new'] === 0) ?: json_encode([$r, $off, $disabled]);
+        });
+        [$CFG_GLPI['use_notifications'], $CFG_GLPI['notifications_mailing'], $CFG_GLPI['admin_email']] = $saved;
+        $DB->doQuery('DELETE FROM `' . Db::COMMITMENTS . "` WHERE `name` LIKE 'Self-test%'");
+    }
+
+    private function collectorChecks(): void
+    {
+        global $DB;
+
+        foreach (Db::COLLECTED as $table) {
+            $DB->doQuery("DELETE FROM `{$table}`");
+        }
+        \Config::setConfigurationValues(Config::CONTEXT, [
+            'tenant' => 'fake.example', 'client_id' => 'fake-id', 'client_secret' => (new \GLPIKey())->encrypt('fake-secret'),
+            'scopes' => '', 'tags' => 'system', 'backfill_months' => 3, 'refresh_days' => 35, 'request_pause' => 0,
+            'collector_state' => '', 'collector_request' => '', 'alerts_enabled' => 0,
+        ]);
+        $log = [];
+        $slept = 0;
+        $fake = $this->fakeAzure($log);
+        $sleep = static function (int $s) use (&$slept): void {
+            $slept += $s;
+        };
+        $collector = static fn () => new Collector($fake, $sleep);
+        $count = static fn (string $t): int => (int) Db::value("SELECT COUNT(*) FROM `{$t}`");
+
+        $this->check('collector: secret is stored encrypted and read back', static function () {
+            $raw = (string) \Config::getConfigurationValues(Config::CONTEXT, ['client_secret'])['client_secret'];
+            return ($raw !== 'fake-secret' && Collector::secret() === 'fake-secret' && Collector::configured()) ?: 'secret handling';
+        });
+        $this->check('collector: first collection is due and full', function () use ($collector) {
+            if (!Collector::due()) {
+                return 'not due';
+            }
+            $r = $collector()->run(600, 1);
+            $p = Collector::progress();
+            return ($r['status'] === 'running' && $p && $p['full'] && $p['done'] === 1 && $p['total'] === 2 * (3 + 1 + 1 + 1 + 1)) ? true : 'unexpected queue: ' . json_encode([$r, $p]);
+        });
+        $this->check('collector: resumes until the end', function () use ($collector) {
+            for ($i = 0; $i < 50 && Collector::state() !== null; $i++) {
+                $r = $collector()->run(600);
+            }
+            $last = Db::row('SELECT * FROM `' . Db::COLLECTIONS . '` ORDER BY `id` DESC LIMIT 1');
+            return (Collector::state() === null && $last['status'] === 'ok' && $last['mode'] === 'azure' && $last['date_end']) ? true : 'ended as ' . json_encode($last);
+        });
+        $this->check('collector: throttling was retried', static function () use (&$slept) {
+            return $slept >= 1 ?: 'no retry';
+        });
+        $this->check('collector: daily cost stored, groups merged, page 2 read', static function () use ($count) {
+            $days = (int) Db::value('SELECT COUNT(DISTINCT `day`) FROM `' . Db::COSTS . "` WHERE `subscription` = 'Fake A' AND `service` <> 'Paged'");
+            $storage = (float) Db::value('SELECT `amount` FROM `' . Db::COSTS . "` WHERE `subscription` = 'Fake A' AND `service` = 'Storage' ORDER BY `day` DESC LIMIT 1");
+            $paged = (int) Db::value('SELECT COUNT(*) FROM `' . Db::COSTS . "` WHERE `service` = 'Paged'");
+            $subs = (int) Db::value('SELECT COUNT(DISTINCT `subscription`) FROM `' . Db::COSTS . '`');
+            return ($days >= 59 && abs($storage - 3.0) < 0.001 && $paged === 1 && $subs === 2 && $count(Db::COSTS) === 2 * 2 * $days + 1)
+                ?: json_encode([$days, $storage, $paged, $subs, $count(Db::COSTS)]);
+        });
+        $this->check('collector: resources, amortized cost, tags and Advisor', static function () use ($count) {
+            $rg = Db::value('SELECT `resource_group` FROM `' . Db::RESOURCES . '` LIMIT 1');
+            $tags = array_column(Db::rows('SELECT `tag_value`, `amount` FROM `' . Db::TAGS . "` WHERE `subscription` = 'Fake A'"), 'amount', 'tag_value');
+            return ($count(Db::RESOURCES) === 2 && $rg === 'rg-one' && $count(Db::AMORTIZED) === 2 && count($tags) === 2 && isset($tags['(empty)'])
+                && $count(Db::RECOMMENDATIONS) === 2 && $count(Db::SUBSCRIPTIONS) === 3)
+                ?: json_encode([$count(Db::RESOURCES), $rg, $count(Db::AMORTIZED), $tags, $count(Db::RECOMMENDATIONS), $count(Db::SUBSCRIPTIONS)]);
+        });
+        $this->check('collector: coverage shows everything collected', static function () {
+            $cov = array_column(Query::coverage([])['coverage'], null, 'subscription');
+            return ($cov['Fake A']['status'] === 'ok' && count((array) $cov['Fake A']['extras']) === 4 && $cov['Fake disabled']['status'] === 'waiting')
+                ?: json_encode($cov);
+        });
+        $this->check('collector: idle until requested; incremental run does not duplicate', function () use ($collector, $count) {
+            $before = $count(Db::COSTS);
+            $idle = $collector()->run(600)['status'];
+            Collector::request(false);
+            $state = Query::state([])['collecting'];
+            for ($i = 0; $i < 50; $i++) {
+                $r = $collector()->run(600);
+                if ($r['status'] !== 'running') {
+                    break;
+                }
+            }
+            return ($idle === 'idle' && $state === true && $r['status'] === 'ok' && $count(Db::COSTS) === $before && !Collector::requested())
+                ?: json_encode([$idle, $state, $r, $before, $count(Db::COSTS)]);
+        });
+        $this->check('collector: a failing subscription does not stop the others', static function () use ($fake) {
+            $inner = $fake;
+            $broken = static function (string $m, string $u, array $h, ?string $b) use ($inner): array {
+                return (str_contains($u, '/subscriptions/bbbb/providers/Microsoft.CostManagement'))
+                    ? ['status' => 403, 'headers' => [], 'body' => '{"error":{"code":"AuthorizationFailed"}}'] : $inner($m, $u, $h, $b);
+            };
+            Collector::request(false);
+            for ($i = 0; $i < 50; $i++) {
+                $r = (new Collector($broken, static fn (int $s) => null))->run(600);
+                if ($r['status'] !== 'running') {
+                    break;
+                }
+            }
+            $cov = array_column(Query::coverage([])['coverage'], null, 'subscription');
+            return ($r['status'] === 'partial' && $cov['Fake B']['status'] === 'warning' && $cov['Fake B']['reason'] && $cov['Fake A']['status'] === 'ok')
+                ?: json_encode([$r, $cov['Fake B']['status'] ?? null, $cov['Fake A']['status'] ?? null]);
+        });
+        $this->check('collector: wrong secret is reported without leaking it', function () {
+            $bad = static fn (string $m, string $u, array $h, ?string $b): array => ['status' => 401, 'headers' => [], 'body' => '{"error":"invalid_client","error_description":"secret fake-secret is wrong"}'];
+            Collector::request(false);
+            $r = (new Collector($bad, static fn (int $s) => null))->run(600);
+            $last = Db::row('SELECT * FROM `' . Db::COLLECTIONS . '` ORDER BY `id` DESC LIMIT 1');
+            return ($r['status'] === 'error' && $last['status'] === 'error' && str_contains((string) $last['error'], 'invalid_client') && !str_contains((string) $last['error'], 'fake-secret')
+                && Collector::state() === null) ?: json_encode([$r, $last['error']]);
+        });
+        $this->check('connection test: lists subscriptions and checks cost access', static function () use ($fake) {
+            $r = (new Collector($fake, static fn (int $s) => null))->probe();
+            $by = array_column($r['subscriptions'], null, 'id');
+            return ($r['ok'] && count($by) === 3 && $by['aaaa']['costs'] === 'ok' && $by['cccc']['costs'] === 'skipped' && $by['cccc']['state'] === 'Disabled') ?: json_encode($r);
+        });
+        $this->check('connection test: reports a subscription without cost permission', static function () use ($fake) {
+            $broken = static fn (string $m, string $u, array $h, ?string $b): array => str_contains($u, '/subscriptions/bbbb/providers/Microsoft.CostManagement')
+                ? ['status' => 403, 'headers' => [], 'body' => '{"error":{"code":"AuthorizationFailed"}}'] : $fake($m, $u, $h, $b);
+            $by = array_column((new Collector($broken, static fn (int $s) => null))->probe()['subscriptions'], null, 'id');
+            return ($by['bbbb']['costs'] === 'denied' && str_contains($by['bbbb']['detail'], 'AuthorizationFailed') && $by['aaaa']['costs'] === 'ok') ?: json_encode($by);
+        });
+        $this->check('connection test: typed values are used, wrong secret is explained, nothing is collected', static function () use ($fake, $count) {
+            $before = $count(Db::COLLECTIONS);
+            \Config::setConfigurationValues(Config::CONTEXT, ['client_id' => '', 'client_secret' => '']);
+            $empty = (new Collector($fake, static fn (int $s) => null))->probe();
+            $typed = (new Collector($fake, static fn (int $s) => null))->probe('typed.example', 'typed-id', 'typed-secret');
+            $bad = (new Collector(static fn (string $m, string $u, array $h, ?string $b): array => ['status' => 401, 'headers' => [], 'body' => '{"error":"invalid_client"}'], static fn (int $s) => null))
+                ->probe('typed.example', 'typed-id', 'wrong');
+            \Config::setConfigurationValues(Config::CONTEXT, ['client_id' => 'fake-id', 'client_secret' => (new \GLPIKey())->encrypt('fake-secret')]);
+            return (!$empty['ok'] && $empty['stage'] === 'settings' && $typed['ok'] && !$bad['ok'] && $bad['stage'] === 'authentication'
+                && str_contains($bad['message'], 'invalid_client') && !str_contains($bad['message'], 'wrong') && $count(Db::COLLECTIONS) === $before)
+                ?: json_encode([$empty, $typed['ok'], $bad]);
+        });
+        $this->check('schedule: days, hours and time zone', static function () {
+            \Config::setConfigurationValues(Config::CONTEXT, ['collect_days' => '1,3', 'collect_hours' => '6,18', 'timezone' => 'UTC', 'collect_enabled' => 1]);
+            $utc = new \DateTimeZone('UTC');
+            $wed = new \DateTimeImmutable('2026-11-11 07:30', $utc);   // a Wednesday
+            $thu = new \DateTimeImmutable('2026-11-12 10:00', $utc);
+            $got = [Collector::slot(-1, $wed)?->format('D H'), Collector::slot(1, $wed)?->format('D H'), Collector::slot(-1, $thu)?->format('D H'), Collector::slot(1, $thu)?->format('D H')];
+            \Config::setConfigurationValues(Config::CONTEXT, ['timezone' => 'America/Sao_Paulo']);
+            $local = Collector::slot(-1, $wed)?->setTimezone($utc)->format('D H');   // 06h in São Paulo = 09h UTC: the last one before 07:30 UTC is Monday 18h local
+            \Config::setConfigurationValues(Config::CONTEXT, ['collect_hours' => '']);
+            $none = Collector::slot(-1, $wed);
+            $due = Collector::due();
+            return ($got === ['Wed 06', 'Wed 18', 'Wed 18', 'Mon 06'] && $local === 'Mon 21' && $none === null && $due === false) ?: json_encode([$got, $local, $none, $due]);
+        });
+        $this->check('schedule: saved from the form (checkbox lists, invalid values dropped)', static function () {
+            Config::save(['_schedule' => 1, 'collect_days' => ['2', '9', 'x', '5'], 'timezone' => 'Not/AZone']);
+            $s = Collector::schedule();
+            $tz = Config::get('timezone');
+            Config::save(['collect_days' => ['1', '2', '3', '4', '5', '6', '7'], 'collect_hours' => ['3'], 'timezone' => 'UTC']);
+            return ($s === ['days' => [2, 5], 'hours' => []] && $tz === '' && Collector::schedule()['hours'] === [3]) ?: json_encode([$s, $tz]);
+        });
+        $this->check('pause: nothing runs while paused; cancel stops a collection in progress', static function () use ($collector) {
+            Collector::request(false);
+            \Config::setConfigurationValues(Config::CONTEXT, ['collect_enabled' => 0]);
+            $paused = $collector()->run(600);
+            $due = Collector::due();
+            \Config::setConfigurationValues(Config::CONTEXT, ['collect_enabled' => 1]);
+            $running = $collector()->run(600, 1);
+            $canceled = Collector::cancel();
+            $last = Db::row('SELECT `status`, `date_end` FROM `' . Db::COLLECTIONS . '` ORDER BY `id` DESC LIMIT 1');
+            return ($paused['status'] === 'paused' && $due === false && $running['status'] === 'running' && $canceled && Collector::state() === null
+                && !Collector::requested() && $last['status'] === 'canceled' && $last['date_end'] && Collector::cancel() === false)
+                ?: json_encode([$paused, $due, $running, $canceled, $last]);
+        });
+        $this->check('demonstration data is dropped by the first real collection', static function () use ($collector) {
+            Demo::load(3, 'USD', false);
+            $was = Demo::active() && !Demo::hasRealData();
+            Collector::request(false);
+            for ($i = 0; $i < 50; $i++) {
+                $r = $collector()->run(600);
+                if ($r['status'] !== 'running') {
+                    break;
+                }
+            }
+            $demo_left = (int) Db::value('SELECT COUNT(*) FROM `' . Db::COSTS . "` WHERE `subscription` LIKE 'Demo%'");
+            return ($was && $r['status'] === 'ok' && !Demo::active() && Demo::hasRealData() && $demo_left === 0 && Demo::clear() === false) ?: json_encode([$was, $r, $demo_left]);
+        });
+        $this->check('collector: automatic action is registered', static fn () => countElementsInTable('glpi_crontasks', ['itemtype' => Collector::class, 'name' => 'Collect']) === 1 ?: 'not registered');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        global $DB;
+        $this->out = $output;
+
+        $this->check('tables exist', static function () use ($DB) {
+            $missing = array_filter(Db::ALL, static fn ($t) => !$DB->tableExists($t));
+            return $missing ? 'missing: ' . implode(', ', $missing) : true;
+        });
+        $this->check('rights registered', static fn () => countElementsInTable('glpi_profilerights', ['name' => Cost::$rightname]) > 0
+            && countElementsInTable('glpi_profilerights', ['name' => Config::RIGHT]) > 0 ?: 'rights not found');
+        $this->check('viewer profile: read-only panel', static function () {
+            $id = (int) Config::get('profile_viewer_id');
+            $r = array_column(Db::rows('SELECT `name`, `rights` FROM `glpi_profilerights` WHERE `profiles_id` = ? AND `name` IN (?, ?)', [$id, Cost::$rightname, Config::RIGHT]), 'rights', 'name');
+            return ($id > 0 && (int) ($r[Cost::$rightname] ?? -1) === READ && (int) ($r[Config::RIGHT] ?? -1) === 0) ?: 'got ' . json_encode($r);
+        });
+        $this->check('administrator profile: panel update + settings', static function () {
+            $id = (int) Config::get('profile_admin_id');
+            $r = array_column(Db::rows('SELECT `name`, `rights` FROM `glpi_profilerights` WHERE `profiles_id` = ? AND `name` IN (?, ?)', [$id, Cost::$rightname, Config::RIGHT]), 'rights', 'name');
+            return ($id > 0 && (int) ($r[Cost::$rightname] ?? -1) === (READ | UPDATE) && (int) ($r[Config::RIGHT] ?? -1) === (READ | UPDATE)) ?: 'got ' . json_encode($r);
+        });
+        $this->check('script strings are all defined', static function () {
+            $js = (string) file_get_contents(dirname(__DIR__, 2) . '/public/js/azurecost.js');
+            preg_match_all("/\\bt\\('([a-z0-9_]+)'\\s*[,)]/i", $js, $m);
+            $missing = array_diff(array_unique($m[1]), array_keys(Panel::strings()));
+            return $missing ? 'missing: ' . implode(', ', $missing) : true;
+        });
+
+        $DB->beginTransaction();
+        try {
+            $this->check('demo data loads', static fn () => Demo::load(14, 'USD', false) > 1000 ?: 'too few rows');
+            $q = ['from' => date('Y-m-01', strtotime('-2 months')), 'to' => date('Y-m-d')];
+            $this->check('state', static fn () => Query::state([])['mode'] === 'demo' && count(Query::state([])['subscriptions']) === 2 ?: 'unexpected state');
+            $this->check('data: totals are consistent', static function () use ($q) {
+                $d = Query::data($q);
+                $sum = array_sum(array_column($d['by_day'], 'v'));
+                return ($d['total'] > 0 && abs($sum - $d['total']) < 1 && abs(array_sum(array_column($d['by_subscription'], 'v')) - $d['total']) < 1)
+                    ?: "total {$d['total']} vs sum {$sum}";
+            });
+            $this->check('data: subscription filter', static function () use ($q) {
+                $all = Query::data($q)['total'];
+                $one = Query::data($q + ['subscription' => 'Demo - Staging'])['total'];
+                return ($one > 0 && $one < $all) ?: "{$one} / {$all}";
+            });
+            $this->check('detail', static fn () => count(Query::detail($q)['by_service']) === 10 ?: 'expected 10 services');
+            $this->check('variation', static function () {
+                $v = Query::variation([]);
+                return (count($v['yearly']) === 12 && count($v['services']['months']) === Config::int('trend_months') && $v['month']['service']) ? true : 'unexpected variation';
+            });
+            $this->check('resources and search', static function () use ($q) {
+                $all = Query::resources($q);
+                $some = Query::resources($q + ['search' => 'storage']);
+                $none = Query::resources($q + ['search' => '100%_nothing']);
+                return ($all['resources'] === 20 && $some['resources'] === 2 && $none['resources'] === 0)
+                    ?: "{$all['resources']} / {$some['resources']} / {$none['resources']}";
+            });
+            $this->check('tags', static function () use ($q) {
+                $t = Query::tags($q + ['key' => 'system']);
+                return (count($t['keys']) === 2 && count($t['values']) === 2) ?: json_encode([count($t['keys']), count($t['values'])]);
+            });
+            $this->check('savings', static fn () => Query::savings([])['count'] === 2 && Query::savings([])['months'] ? true : 'unexpected savings');
+            $this->check('coverage', static fn () => count(Query::coverage([])['coverage']) === 2 && Query::coverage([])['coverage'][0]['status'] === 'ok' ?: 'unexpected coverage');
+            $this->check('budget: save, status and removal', static function () {
+                Query::saveBudget('*', 1.0);
+                $over = Query::budgets([])['budgets'][0]['status'];
+                Query::saveBudget('*', 1e9);
+                $ok = Query::budgets([])['budgets'][0]['status'];
+                Query::saveBudget('*', null);
+                $none = Query::budgets([])['budgets'][0]['status'];
+                return ($over === 'over' && $ok === 'ok' && $none === 'none') ?: "{$over}/{$ok}/{$none}";
+            });
+            $this->check('budget: unknown subscription refused', static function () {
+                try {
+                    Query::saveBudget('does not exist', 10.0);
+                } catch (\InvalidArgumentException) {
+                    return true;
+                }
+                return 'accepted';
+            });
+            $this->check('commitment: create, compute, update, delete', static function () {
+                $id = Query::saveCommitment(0, 'Self-test', 100.0, date('Y-m-d', strtotime('-60 days')), date('Y-m-d', strtotime('+300 days')));
+                $c = array_values(array_filter(Query::commitments([])['commitments'], static fn ($x) => $x['id'] === $id))[0] ?? null;
+                if (!$c || $c['status'] !== 'depleted' || $c['consumed'] <= 100) {
+                    return 'unexpected: ' . json_encode($c);
+                }
+                Query::saveCommitment($id, 'Self-test', 1e9, null, null);
+                $c = array_values(array_filter(Query::commitments([])['commitments'], static fn ($x) => $x['id'] === $id))[0];
+                Query::deleteCommitment($id);
+                return ($c['status'] === 'ok' && !$c['start_set'] && $c['balance'] > 0) ?: 'unexpected after update: ' . json_encode($c);
+            });
+            $this->check('commitment: invalid dates refused', static function () {
+                try {
+                    Query::saveCommitment(0, 'x', 10.0, '2026-02-01', '2026-01-01');
+                } catch (\InvalidArgumentException) {
+                    return true;
+                }
+                return 'accepted';
+            });
+            $this->check('invalid date refused', static function () {
+                try {
+                    Query::data(['from' => '2026-13-45']);
+                } catch (\InvalidArgumentException) {
+                    return true;
+                }
+                return 'accepted';
+            });
+            $this->check('CSV export', static fn () => count(Query::export($q)) > 100 ?: 'too few rows');
+            $this->phase3Checks();
+            $this->collectorChecks();
+            $this->check('panel renders', static function () {
+                $html = TemplateRenderer::getInstance()->render('@azurecost/dashboard.html.twig', Panel::context());
+                return (str_contains($html, 'id="azc-boot"') && str_contains($html, 'azc-view-collection')) ?: 'markers not found';
+            });
+            $this->check('settings form renders', static function () {
+                $html = TemplateRenderer::getInstance()->render('@azurecost/config.html.twig', [
+                    'title' => Config::title(), 'p' => Config::forForm(), 'sections' => ['management' => 'Management'], 'panel_url' => '#', 'profiles' => [], 'has_secret' => false, 'secret_from_env' => false,
+                    'status' => Collector::status(), 'schedule' => Collector::schedule(), 'weekdays' => [1 => 'Monday'], 'timezones' => ['' => 'GLPI'],
+                    'subscriptions' => [['id' => 'aaaa', 'name' => 'Fake A']], 'demo' => ['active' => false, 'real' => false], 'js_url' => '#', 'css_url' => '#', 'boot_json' => '{}',
+                ]);
+                return (str_contains($html, 'name="refresh_seconds"') && str_contains($html, 'name="client_secret"') && !str_contains($html, 'fake-secret')
+                    && str_contains($html, 'id="azc-test"') && str_contains($html, 'name="collect_hours[]"') && str_contains($html, 'value="/subscriptions/aaaa"') && str_contains($html, 'data-action="demo_load"')) ?: 'field not found';
+            });
+        } finally {
+            $DB->rollBack();
+        }
+        $this->check('nothing persisted by the test', static fn () => (int) Db::value('SELECT COUNT(*) FROM `' . Db::COMMITMENTS . "` WHERE `name` = 'Self-test'") === 0 ?: 'leftover rows');
+
+        $output->writeln($this->failures ? "<error>{$this->failures} check(s) failed.</error>" : '<info>All checks passed.</info>');
+        return $this->failures ? self::FAILURE : self::SUCCESS;
+    }
+}

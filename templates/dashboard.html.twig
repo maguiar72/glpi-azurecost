@@ -1,0 +1,125 @@
+{# Azure Cost panel. All ids/classes are prefixed (azc-) so nothing leaks into the GLPI page. #}
+<link rel="stylesheet" href="{{ css_url }}">
+<div class="azc container-fluid" id="azc-root">
+  <div class="azc-top">
+    <div>
+      <h2 class="mb-0"><i class="ti ti-cloud-dollar me-1"></i>{{ title }}</h2>
+      {% if subtitle %}<div class="text-secondary small">{{ subtitle }}</div>{% endif %}
+    </div>
+    <div class="azc-top-right">
+      <span id="azc-collection-info" class="text-secondary small"></span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="azc-collect" hidden><i class="ti ti-refresh"></i> {{ __('Update data', 'azurecost') }}</button>
+      {% if cfg.back_url %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ cfg.back_url }}"><i class="ti ti-arrow-left"></i> {{ cfg.back_label ?: __('Back', 'azurecost') }}</a>
+      {% endif %}
+      {% if can_config %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ config_url }}"><i class="ti ti-settings"></i> {{ __('Settings', 'azurecost') }}</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <nav class="azc-menu" id="azc-menu" aria-label="{{ __('Panel sections', 'azurecost') }}">
+    <a href="#overview">{{ __('Overview', 'azurecost') }}</a>
+    <a href="#detail">{{ __('Breakdown', 'azurecost') }}</a>
+    <a href="#variation">{{ __('Variation and trend', 'azurecost') }}</a>
+    <a href="#resources">{{ __('Resources and tags', 'azurecost') }}</a>
+    <a href="#budget">{{ __('Budget and commitments', 'azurecost') }}</a>
+    <a href="#savings">{{ __('Savings', 'azurecost') }}</a>
+    <a href="#collection">{{ __('Collection', 'azurecost') }}</a>
+  </nav>
+
+  <div id="azc-banner-demo" class="alert alert-warning azc-banner" hidden>{{ __('DEMONSTRATION DATA: the amounts below are fictitious.', 'azurecost') }}</div>
+  <div id="azc-banner-error" class="alert alert-danger azc-banner" hidden></div>
+  <div id="azc-banner-empty" class="alert alert-info azc-banner" hidden></div>
+
+  <form id="azc-filters" class="azc-filters">
+    <label class="azc-per">{{ __('From', 'azurecost') }} <input type="date" class="form-control form-control-sm" id="azc-from" required></label>
+    <label class="azc-per">{{ __('To', 'azurecost') }} <input type="date" class="form-control form-control-sm" id="azc-to" required></label>
+    <label>{{ __('Subscription', 'azurecost') }}
+      <select class="form-select form-select-sm" id="azc-subscription"><option value="">{{ __('All', 'azurecost') }}</option></select></label>
+    <span class="azc-shortcuts azc-per">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-p="month">{{ __('Current month', 'azurecost') }}</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-p="prev">{{ __('Previous month', 'azurecost') }}</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-p="30">{{ __('30 days', 'azurecost') }}</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-p="year">{{ __('12 months', 'azurecost') }}</button>
+    </span>
+    <a id="azc-csv" class="btn btn-sm btn-primary azc-per azc-right" href="#"><i class="ti ti-download"></i> {{ __('Export CSV', 'azurecost') }}</a>
+  </form>
+
+  <div class="azc-view" id="azc-view-overview" hidden>
+    <div id="azc-alerts" class="azc-alerts" hidden></div>
+    <section class="azc-kpis">
+      <div class="card azc-kpi"><span>{{ __('Total in the period', 'azurecost') }}</span><strong id="azc-k-total">—</strong></div>
+      <div class="card azc-kpi"><span>{{ __('Daily average', 'azurecost') }}</span><strong id="azc-k-average">—</strong></div>
+      <div class="card azc-kpi"><span>{{ __('Month projection', 'azurecost') }}</span><strong id="azc-k-projection">—</strong><small id="azc-k-projection-s"></small></div>
+      <div class="card azc-kpi"><span>{{ __('Current month × previous', 'azurecost') }}</span><strong id="azc-k-change">—</strong><small id="azc-k-change-s"></small></div>
+      <div class="card azc-kpi" id="azc-kpi-balance" hidden><span>{{ __('Commitment balance', 'azurecost') }}</span><strong id="azc-k-balance">—</strong><small id="azc-k-balance-s"></small></div>
+    </section>
+    <section class="card azc-card"><h3>{{ __('Cost per day', 'azurecost') }}</h3><div id="azc-g-day" class="azc-chart"></div></section>
+    <section class="card azc-card"><h3>{{ __('Cost per month', 'azurecost') }}</h3><div id="azc-g-month" class="azc-chart"></div></section>
+  </div>
+
+  <div class="azc-view" id="azc-view-detail" hidden>
+    <div class="azc-two">
+      <section class="card azc-card"><h3>{{ __('By service', 'azurecost') }}</h3><div id="azc-g-service"></div></section>
+      <section class="card azc-card"><h3>{{ __('By subscription', 'azurecost') }}</h3><div id="azc-g-subscription"></div></section>
+    </div>
+    <section class="card azc-card"><h3>{{ __('By resource group', 'azurecost') }}</h3><div id="azc-g-group"></div></section>
+  </div>
+
+  <div class="azc-view" id="azc-view-variation" hidden>
+    <div class="azc-two">
+      <section class="card azc-card"><h3>{{ __('Variation by service', 'azurecost') }}</h3><p class="azc-hint" id="azc-var-period"></p><div id="azc-v-service"></div></section>
+      <section class="card azc-card"><h3>{{ __('Variation by subscription', 'azurecost') }}</h3><p class="azc-hint">{{ __('Same stretch of the previous month.', 'azurecost') }}</p><div id="azc-v-subscription"></div></section>
+    </div>
+    <div class="azc-two">
+      <section class="card azc-card"><h3>{{ __('Trend by service', 'azurecost') }}</h3><p class="azc-hint">{{ __('Last %d closed months.', 'azurecost')|format(cfg.trend_months) }}</p><div id="azc-t-service"></div></section>
+      <section class="card azc-card"><h3>{{ __('Trend by resource group', 'azurecost') }}</h3><p class="azc-hint">{{ __('Last %d closed months.', 'azurecost')|format(cfg.trend_months) }}</p><div id="azc-t-group"></div></section>
+    </div>
+    <section class="card azc-card"><h3>{{ __('Year over year', 'azurecost') }}</h3>
+      <p class="azc-hint">{{ __('Each month against the same month of the previous year. Subscriptions created less than a year ago distort the comparison.', 'azurecost') }}</p>
+      <div id="azc-g-yearly" class="azc-chart"></div><div id="azc-t-yearly"></div></section>
+  </div>
+
+  <div class="azc-view" id="azc-view-resources" hidden>
+    <section class="card azc-card"><h3>{{ __('Top resources', 'azurecost') }}</h3>
+      <p class="azc-hint" id="azc-rec-period"></p>
+      <form id="azc-search-form" class="azc-inline azc-search"><input type="search" class="form-control form-control-sm" id="azc-search" placeholder="{{ __('Filter by resource name, type or group', 'azurecost') }}" aria-label="{{ __('Filter resources', 'azurecost') }}"><button type="submit" class="btn btn-sm btn-primary">{{ __('Filter', 'azurecost') }}</button></form>
+      <div id="azc-t-resources"></div></section>
+    <section class="card azc-card"><h3>{{ __('Cost by tag', 'azurecost') }}</h3>
+      <p class="azc-hint">{{ __('How much of the cost is identified by a tag (the basis to split cost by system, unit or project). Untagged cost does not appear in the amounts.', 'azurecost') }}</p>
+      <div id="azc-t-tags"></div>
+      <label class="azc-select-label">{{ __('Show the values of the tag', 'azurecost') }} <select class="form-select form-select-sm d-inline-block w-auto" id="azc-tag"><option value="">—</option></select></label>
+      <div id="azc-t-tag-values"></div></section>
+  </div>
+
+  <div class="azc-view" id="azc-view-budget" hidden>
+    <section class="card azc-card"><h3>{{ __('Commitments', 'azurecost') }}</h3>
+      <p class="azc-hint">{{ __('Balance of prepaid commitments (for example Azure Prepayment credits): committed amount minus the cost already consumed.', 'azurecost') }}</p>
+      <div id="azc-commitments"></div></section>
+    <section class="card azc-card"><h3>{{ __('Budget of the month', 'azurecost') }}</h3>
+      <p class="azc-hint">{{ __('Monthly target per subscription. The projection considers the spend up to yesterday.', 'azurecost') }}{% if can_edit %} {{ __('Enter the amount and save (empty removes the target).', 'azurecost') }}{% endif %}</p>
+      <div id="azc-budgets"></div></section>
+  </div>
+
+  <div class="azc-view" id="azc-view-savings" hidden>
+    <section class="card azc-card"><h3>{{ __('Azure Advisor recommendations (cost)', 'azurecost') }}</h3>
+      <p class="azc-hint" id="azc-adv-summary"></p><div id="azc-t-advisor"></div></section>
+    <section class="card azc-card"><h3>{{ __('Actual × amortized cost', 'azurecost') }}</h3>
+      <p class="azc-hint" id="azc-am-summary"></p><div id="azc-t-amortized"></div></section>
+  </div>
+
+  <div class="azc-view" id="azc-view-collection" hidden>
+    <section class="card azc-card"><h3>{{ __('Collection coverage', 'azurecost') }}</h3>
+      <p class="azc-hint">{{ __('Status of each subscription visible to the application in the last query to Azure, and of the additional collections (resources, tags, amortized cost, Advisor).', 'azurecost') }}</p>
+      <div id="azc-coverage"></div></section>
+    <section class="card azc-card"><h3>{{ __('Latest collections', 'azurecost') }}</h3><div id="azc-t-collections"></div></section>
+    <section class="card azc-card"><h3>{{ __('Active alerts', 'azurecost') }}</h3>
+      <p class="azc-hint">{{ __('Alerts are evaluated after each collection and sent through GLPI notifications (Setup > Notifications, "Azure Cost alert").', 'azurecost') }}</p>
+      <div id="azc-t-alerts"></div></section>
+  </div>
+
+  <p class="azc-footer">{{ cfg.footer_note ?: __('Source: Azure Cost Management (actual cost). Typical delay of 8 to 24 hours.', 'azurecost') }}</p>
+</div>
+<script type="application/json" id="azc-boot">{{ boot_json|raw }}</script>
+<script src="{{ js_url }}"></script>

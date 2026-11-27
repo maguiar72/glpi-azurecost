@@ -1,0 +1,87 @@
+/* Azure Cost panel. Scoped under .azc; colours come from the GLPI/Tabler theme variables. */
+.azc{--azc-pri:var(--tblr-primary,#0b5cad);--azc-bd:var(--tblr-border-color,#d9e0e8);--azc-mut:var(--tblr-secondary,#5b6877);--azc-track:var(--tblr-bg-surface-secondary,#f1f4f8);--azc-up:var(--tblr-danger,#d63939);--azc-down:var(--tblr-success,#2fb344);--azc-warn:var(--tblr-warning,#f59f00);--azc-pri-txt:var(--tblr-body-color,#1f2933);--azc-up-txt:var(--azc-up);--azc-down-txt:var(--azc-down);--azc-warn-txt:var(--azc-warn);padding-bottom:24px}
+.azc-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.azc-top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.azc-menu{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--azc-bd);margin-bottom:12px}
+.azc-menu a{padding:9px 14px;text-decoration:none;color:var(--azc-mut);font-weight:600;border-bottom:3px solid transparent}
+.azc-menu a:hover{color:var(--azc-pri-txt)}
+.azc-menu a[aria-current=page]{color:var(--azc-pri-txt);border-bottom-color:var(--azc-pri)}
+.azc-banner{padding:8px 14px;margin-bottom:12px}
+.azc-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px}
+.azc-filters label{display:flex;flex-direction:column;font-size:12px;color:var(--azc-mut);gap:3px;margin:0}
+.azc-shortcuts{display:flex;gap:4px;flex-wrap:wrap}
+.azc-right{margin-left:auto}
+.azc-filters.azc-no-period .azc-per{display:none}
+.azc [hidden]{display:none!important}
+.azc-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:14px}
+.azc-kpi{padding:14px 16px}
+.azc-kpi span{display:block;color:var(--azc-mut);font-size:12px}
+.azc-kpi strong{display:block;font-size:22px;margin-top:2px}
+.azc-kpi small{color:var(--azc-mut)}
+.azc-card{padding:14px 16px;margin-bottom:14px}
+.azc-card h3{margin:0 0 10px;font-size:15px}
+.azc-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px}
+.azc-chart svg{width:100%;height:auto;display:block}
+.azc svg text{fill:var(--azc-mut);font-size:11px}
+.azc svg .azc-axis{stroke:var(--azc-bd)}
+.azc svg rect.azc-col{fill:var(--azc-pri)}
+.azc svg rect.azc-col:hover{opacity:.8}
+.azc svg rect.azc-col2{fill:var(--azc-pri);opacity:.4}
+.azc-legend,.azc-hint{color:var(--azc-mut);font-size:12px;margin:6px 0 10px}
+.azc-empty{color:var(--azc-mut);padding:10px 0;margin:0}
+.azc-bar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.azc-bar .azc-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.azc-track{background:var(--azc-track);border-radius:4px;height:14px;position:relative}
+.azc-fill{display:block;background:var(--azc-pri);height:100%;border-radius:4px;min-width:2px}
+.azc-val{font-variant-numeric:tabular-nums;white-space:nowrap}
+.azc-tab{width:100%;border-collapse:collapse;font-size:13px}
+.azc-tab th,.azc-tab td{padding:6px 8px;border-bottom:1px solid var(--azc-bd);text-align:left;vertical-align:top}
+.azc-tab th{color:var(--azc-mut);font-weight:600;font-size:12px}
+.azc-tab .azc-num{text-align:right;white-space:nowrap}
+.azc-up{color:var(--azc-up-txt)}
+.azc-down{color:var(--azc-down-txt)}
+.azc-badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--azc-track);white-space:nowrap}
+.azc-badge.ok,#page .azc-badge.ok{background:rgba(47,179,68,.18);color:var(--azc-down-txt)}
+.azc-badge.warning,.azc-badge.risk,.azc-badge.waiting,.azc-badge.empty{background:rgba(245,159,0,.2);color:var(--azc-warn-txt)}
+.azc-badge.error,.azc-badge.over,.azc-badge.depleted{background:rgba(214,57,57,.16);color:var(--azc-up-txt)}
+.azc-item{padding:10px 0;border-bottom:1px solid var(--azc-bd)}
+.azc-item:last-child{border-bottom:0}
+.azc-item-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.azc-item .azc-track{height:10px}
+.azc-item.over .azc-fill,.azc-item.depleted .azc-fill{background:var(--azc-up)}
+.azc-item.risk .azc-fill{background:var(--azc-warn)}
+.azc-mark{position:absolute;top:-3px;width:2px;height:16px;background:currentColor}
+.azc-item-text{font-size:12px;color:var(--azc-mut);margin:6px 0}
+.azc-inline{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.azc-inline input{flex:0 1 180px}
+.azc-inline input.azc-wide{flex:1 1 260px}
+.azc-search{margin-bottom:10px}
+.azc-search input{flex:1 1 280px;max-width:420px}
+.azc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px 24px;margin:10px 0}
+.azc-line{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--azc-bd);padding:3px 0;font-size:13px}
+.azc-line span{color:var(--azc-mut)}
+.azc-alerts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.azc-chip{font-size:13px;font-weight:600;padding:6px 12px;border-radius:16px;text-decoration:none;background:var(--azc-track);color:inherit}
+.azc-chip.over,.azc-chip.error{background:rgba(214,57,57,.16);color:var(--azc-up-txt)}
+.azc-chip.risk{background:rgba(245,159,0,.2);color:var(--azc-warn-txt)}
+.azc-chip.info{background:rgba(47,179,68,.18);color:var(--azc-down-txt)}
+.azc-spark{width:96px;height:26px}
+.azc-spark polyline{fill:none;stroke:var(--azc-pri);stroke-width:1.6}
+.azc-spark circle{fill:var(--azc-pri)}
+.azc-extra{font-size:12px;margin-top:2px;color:var(--azc-mut)}
+.azc-extra.failed{color:var(--azc-up-txt)}
+.azc-select-label{display:block;margin:12px 0 8px;font-size:13px;color:var(--azc-mut)}
+.azc-footer{color:var(--azc-mut);font-size:12px;margin:8px 0 0}
+@media (max-width:640px){.azc-two{grid-template-columns:1fr}.azc-right{margin-left:0}.azc-menu a{padding:8px 10px}}
+.azc-subs{display:grid;gap:2px}
+.azc-subs .form-check{margin:0}
+.azc-sub-info.ok{color:var(--tblr-success,#2fb344)}
+.azc-sub-info.denied{color:var(--tblr-danger,#d63939)}
+.azc-sub-info.unknown,.azc-sub-info.skipped{color:var(--tblr-secondary,#5b6877)}
+.azc-checks{display:flex;flex-wrap:wrap;gap:2px 6px}
+/* Acessibilidade (0.4.1): no tema claro o texto colorido usa tons mais escuros (contraste >= 4,5:1 sobre branco e sobre os
+   fundos claros das etiquetas); barras, colunas e bordas continuam com as cores do tema. O item ativo do menu usa a cor do texto. */
+html:not([data-glpi-theme-dark="1"]) .azc{--azc-up-txt:#b42b2b;--azc-down-txt:#1b6b29;--azc-warn-txt:#855600}
+.azc-subs .form-check,.azc-checks .form-check{min-height:1.5rem}
+.azc-subs .form-check-input,.azc-checks .form-check-input{width:1.5rem;height:1.5rem;margin-top:0}
+.azc-subs .form-check{padding-left:2.25rem;margin-bottom:.5rem}.azc-subs .form-check-input{margin-left:-2.25rem}

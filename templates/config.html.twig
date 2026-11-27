@@ -1,0 +1,136 @@
+{% import 'components/form/fields_macros.html.twig' as fields %}
+<div class="container-fluid">
+  <form method="post" class="card">
+    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+    <div class="card-header">
+      <h3 class="card-title"><i class="ti ti-settings"></i> {{ title }} - {{ __('Settings', 'azurecost') }}</h3>
+      <a class="btn btn-sm btn-outline-secondary ms-auto" href="{{ panel_url }}"><i class="ti ti-cloud-dollar"></i> {{ __('Open the panel', 'azurecost') }}</a>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        {{ fields.smallTitle(__('Identification', 'azurecost')) }}
+        {{ fields.textField('panel_title', p.panel_title, __('Panel title', 'azurecost'), {helper: __('Empty uses the plugin name. Also used in the menu.', 'azurecost')}) }}
+        {{ fields.textField('organization', p.organization, __('Organisation (subtitle)', 'azurecost')) }}
+        {{ fields.textField('tenant', p.tenant, __('Azure tenant', 'azurecost'), {helper: __('Tenant ID or domain, e.g. contoso.onmicrosoft.com. Shown in the header and used by the collector.', 'azurecost')}) }}
+        {{ fields.textField('footer_note', p.footer_note, __('Footer note', 'azurecost'), {helper: __('Empty uses the default note about the data source.', 'azurecost')}) }}
+        {{ fields.dropdownArrayField('menu_section', p.menu_section, sections, __('Menu section', 'azurecost'), {helper: __('Takes effect on the next login.', 'azurecost')}) }}
+
+        {{ fields.smallTitle(__('Optional "back" button', 'azurecost')) }}
+        {{ fields.textField('back_url', p.back_url, __('Address', 'azurecost'), {helper: __('http(s):// or a path starting with /. Empty hides the button.', 'azurecost')}) }}
+        {{ fields.textField('back_label', p.back_label, __('Label', 'azurecost')) }}
+
+        {{ fields.smallTitle(__('Azure connection (collector)', 'azurecost')) }}
+        {{ fields.textField('client_id', p.client_id, __('Application (client) ID', 'azurecost'), {helper: __('App registration with the Reader and Cost Management Reader roles on the subscriptions (or Billing Reader on the billing account).', 'azurecost')}) }}
+        {{ fields.passwordField('client_secret', '', __('Client secret', 'azurecost'), {
+            helper: secret_from_env ? __('Provided by the AZURECOST_CLIENT_SECRET environment variable, which takes precedence.', 'azurecost')
+                : (has_secret ? __('A secret is stored (encrypted). Leave empty to keep it.', 'azurecost') : __('Not set. Stored encrypted with the GLPI key; it can also come from the AZURECOST_CLIENT_SECRET environment variable.', 'azurecost')),
+            additional_attributes: {autocomplete: 'new-password'}
+        }) }}
+        <div class="col-12 mb-3">
+          <button type="button" class="btn btn-outline-secondary" id="azc-test"><i class="ti ti-plug-connected"></i> {{ __('Test connection and list subscriptions', 'azurecost') }}</button>
+          <span class="text-secondary small ms-2">{{ __('Uses the values typed above, even before saving. Nothing is collected.', 'azurecost') }}</span>
+          <div id="azc-test-result" class="mt-2" hidden></div>
+        </div>
+        <div class="col-12 mb-3 azc">
+          <span class="form-label d-block" id="azc-subs-label">{{ __('Subscriptions to collect', 'azurecost') }}</span>
+          <div id="azc-subs" class="azc-subs" role="group" aria-labelledby="azc-subs-label">
+            {% for s in subscriptions %}
+              <label class="form-check"><input type="checkbox" class="form-check-input azc-sub" value="/subscriptions/{{ s.id }}"> <span>{{ s.name }}</span> <span class="text-secondary small">{{ s.id }}</span> <span class="azc-sub-info small"></span></label>
+            {% else %}
+              <p class="text-secondary small mb-1">{{ __('No subscription known yet: test the connection to list them.', 'azurecost') }}</p>
+            {% endfor %}
+          </div>
+          <div id="azc-subs-hint" class="form-text"></div>
+        </div>
+        {{ fields.textField('scopes', p.scopes, __('Scopes', 'azurecost'), {helper: __('Filled in by the boxes above. Advanced: other scopes can be typed, comma separated (for example a billing account).', 'azurecost')}) }}
+        {{ fields.textField('tags', p.tags, __('Tag keys', 'azurecost'), {helper: __('Comma separated. Empty uses the first keys found.', 'azurecost')}) }}
+        {{ fields.numberField('max_tag_keys', p.max_tag_keys, __('Maximum tag keys per subscription', 'azurecost'), {min: 1, max: 20}) }}
+        {{ fields.numberField('backfill_months', p.backfill_months, __('Months of history in a full collection', 'azurecost'), {min: 1, max: 60}) }}
+        {{ fields.numberField('refresh_days', p.refresh_days, __('Days re-read by each scheduled collection', 'azurecost'), {min: 1, max: 120}) }}
+
+        {{ fields.smallTitle(__('Collection schedule', 'azurecost')) }}
+        <input type="hidden" name="_schedule" value="1">
+        {{ fields.dropdownArrayField('collect_enabled', p.collect_enabled, {1: __('Active', 'azurecost'), 0: __('Paused', 'azurecost')}, __('Collection', 'azurecost'), {helper: __('Paused: nothing is collected, by schedule or by request, until it is active again. A collection in progress resumes where it stopped.', 'azurecost')}) }}
+        {{ fields.dropdownArrayField('timezone', p.timezone, timezones, __('Time zone of the schedule', 'azurecost')) }}
+        <div class="col-12 mb-3">
+          <span class="form-label d-block" id="azc-days-label">{{ __('Days of the week', 'azurecost') }}</span>
+          <div class="azc-checks" role="group" aria-labelledby="azc-days-label">
+            {% for n, name in weekdays %}
+              <label class="form-check form-check-inline"><input type="checkbox" class="form-check-input" name="collect_days[]" value="{{ n }}"{{ n in schedule.days ? ' checked' : '' }}> {{ name }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="col-12 mb-3">
+          <span class="form-label d-block" id="azc-hours-label">{{ __('Hours of the day', 'azurecost') }}</span>
+          <div class="azc-checks" role="group" aria-labelledby="azc-hours-label">
+            {% for h in 0..23 %}
+              <label class="form-check form-check-inline"><input type="checkbox" class="form-check-input" name="collect_hours[]" value="{{ h }}"{{ h in schedule.hours ? ' checked' : '' }}> {{ '%02d'|format(h) }}h</label>
+            {% endfor %}
+          </div>
+          <div class="form-text">{{ __('A collection starts at each ticked hour of each ticked day. Without days or hours, nothing is collected by schedule. Azure updates costs a few times a day: one or two collections a day are enough.', 'azurecost') }}</div>
+        </div>
+        {{ fields.numberField('time_budget', p.time_budget, __('Seconds of work per execution of the automatic action', 'azurecost'), {min: 10, max: 3000, helper: __('The collection is split in steps and resumes on the next execution.', 'azurecost')}) }}
+        {{ fields.numberField('request_pause', p.request_pause, __('Pause between requests to the cost API (seconds)', 'azurecost'), {min: 0, max: 30}) }}
+        <div class="col-12 mb-3">
+          <div class="alert alert-secondary mb-2" id="azc-status">
+            {{ __('Now', 'azurecost') }}: <strong>{{ status.now }}</strong> ({{ status.timezone }}) ·
+            {% if not status.configured %}{{ __('connection not configured', 'azurecost') }}
+            {% elseif status.paused %}{{ __('collection paused', 'azurecost') }}
+            {% elseif status.progress %}{{ __('collection in progress: step %1$s of %2$s', 'azurecost')|format(status.progress.done, status.progress.total) }}
+            {% elseif status.requested %}{{ __('collection requested, waiting for the automatic action', 'azurecost') }}
+            {% else %}{{ __('next scheduled collection', 'azurecost') }}: <strong>{{ status.next ?: __('none (no day or hour ticked)', 'azurecost') }}</strong>{% endif %}
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary azc-act" data-action="collect"{{ status.configured and not status.paused ? '' : ' disabled' }}><i class="ti ti-refresh"></i> {{ __('Collect now', 'azurecost') }}</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary azc-act" data-action="collect" data-full="1" data-confirm="confirm_full"{{ status.configured and not status.paused ? '' : ' disabled' }}>{{ __('Collect the whole history', 'azurecost') }}</button>
+          <button type="button" class="btn btn-sm btn-outline-danger azc-act" data-action="cancel" data-confirm="confirm_cancel"{{ status.progress or status.requested ? '' : ' disabled' }}>{{ __('Cancel the collection in progress', 'azurecost') }}</button>
+          <span id="azc-act-result" class="small ms-2"></span>
+        </div>
+
+        {{ fields.smallTitle(__('Demonstration data', 'azurecost')) }}
+        <div class="col-12 mb-3">
+          <p class="mb-2">
+            {% if demo.active %}<span class="badge bg-warning text-dark">{{ __('The panel is showing demonstration data', 'azurecost') }}</span>
+            {% elseif demo.real %}{{ __('The panel is showing collected data.', 'azurecost') }}
+            {% else %}{{ __('The panel is empty.', 'azurecost') }}{% endif %}
+            {{ __('Demonstration data is fictitious, flagged by a banner in the panel, and is discarded automatically by the first real collection.', 'azurecost') }}
+          </p>
+          <button type="button" class="btn btn-sm btn-outline-secondary azc-act" data-action="demo_load"{{ demo.real ? ' data-confirm="confirm_replace" data-force="1"' : '' }}><i class="ti ti-database-plus"></i> {{ __('Load demonstration data', 'azurecost') }}</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary azc-act" data-action="demo_clear"{{ demo.active and not demo.real ? '' : ' disabled' }}>{{ __('Remove demonstration data', 'azurecost') }}</button>
+        </div>
+
+        {{ fields.smallTitle(__('Alerts', 'azurecost')) }}
+        {{ fields.dropdownArrayField('alerts_enabled', p.alerts_enabled, {1: __('Yes'), 0: __('No')}, __('Raise alerts after each collection', 'azurecost'), {helper: __('Sent through GLPI notifications: Setup > Notifications, "Azure Cost alert" (recipients and template are edited there).', 'azurecost')}) }}
+        {{ fields.dropdownArrayField('alert_budget', p.alert_budget, {1: __('Yes'), 0: __('No')}, __('Budget exceeded or at risk', 'azurecost')) }}
+        {{ fields.dropdownArrayField('alert_commitment', p.alert_commitment, {1: __('Yes'), 0: __('No')}, __('Commitment depleted or at risk', 'azurecost')) }}
+        {{ fields.dropdownArrayField('alert_collection', p.alert_collection, {1: __('Yes'), 0: __('No')}, __('Collection problems', 'azurecost')) }}
+        {{ fields.numberField('renotify_days', p.renotify_days, __('Notify again while the situation persists, every (days)', 'azurecost'), {min: 0, max: 365, helper: __('0 notifies only once.', 'azurecost')}) }}
+
+        {{ fields.smallTitle(__('Amounts', 'azurecost')) }}
+        {{ fields.textField('currency', p.currency, __('Currency (ISO 4217 code)', 'azurecost'), {helper: __('Empty uses the currency with the largest collected total. Example: USD, EUR, BRL.', 'azurecost')}) }}
+        {{ fields.numberField('average_months', p.average_months, __('Closed months used for the commitment burn rate', 'azurecost'), {min: 1, max: 12}) }}
+
+        {{ fields.smallTitle(__('Lists and charts', 'azurecost')) }}
+        {{ fields.numberField('top_services', p.top_services, __('Services in the breakdown', 'azurecost'), {min: 1, max: 100}) }}
+        {{ fields.numberField('top_groups', p.top_groups, __('Resource groups in the breakdown', 'azurecost'), {min: 1, max: 100}) }}
+        {{ fields.numberField('top_resources', p.top_resources, __('Resources listed', 'azurecost'), {min: 1, max: 500}) }}
+        {{ fields.numberField('top_tag_values', p.top_tag_values, __('Tag values listed', 'azurecost'), {min: 1, max: 500}) }}
+        {{ fields.numberField('variation_items', p.variation_items, __('Services in the monthly variation', 'azurecost'), {min: 1, max: 100}) }}
+        {{ fields.numberField('trend_items', p.trend_items, __('Lines in the trend tables', 'azurecost'), {min: 1, max: 50}) }}
+        {{ fields.numberField('trend_months', p.trend_months, __('Closed months in the trend', 'azurecost'), {min: 2, max: 24}) }}
+        {{ fields.numberField('collections_shown', p.collections_shown, __('Collections listed', 'azurecost'), {min: 1, max: 100}) }}
+        {{ fields.numberField('refresh_seconds', p.refresh_seconds, __('Automatic refresh of the panel (seconds)', 'azurecost'), {min: 0, max: 3600, helper: __('0 disables it.', 'azurecost')}) }}
+      </div>
+      {% if profiles %}
+        <p class="text-secondary small mt-3 mb-0">{{ __('Profiles created by the plugin:', 'azurecost') }} {{ profiles|join(', ') }}.
+          {{ __('Rights can be adjusted on the "Azure Cost" tab of any profile.', 'azurecost') }}</p>
+      {% endif %}
+    </div>
+    <div class="card-footer text-end">
+      <span id="azc-unsaved" class="text-warning small me-3" hidden></span>
+      <button type="submit" name="update" value="1" class="btn btn-primary"><i class="ti ti-device-floppy"></i> {{ __('Save') }}</button>
+    </div>
+  </form>
+</div>
+<link rel="stylesheet" href="{{ css_url }}">
+<script type="application/json" id="azc-config-boot">{{ boot_json|raw }}</script>
+<script src="{{ js_url }}"></script>

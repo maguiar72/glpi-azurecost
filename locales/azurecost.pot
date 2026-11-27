@@ -1,0 +1,1454 @@
+msgid ""
+msgstr "Project-Id-Version: azurecost\nLanguage: \nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n"
+
+#: src/Panel.php
+msgid "% of total cost"
+msgstr ""
+
+#: src/Panel.php
+msgid "%s budget target(s) exceeded"
+msgstr ""
+
+#: src/Panel.php
+msgid "%s commitment(s)"
+msgstr ""
+
+#: src/Panel.php
+msgid "%s months"
+msgstr ""
+
+#: src/Panel.php
+msgid "%s recommendation(s). Largest individual annual saving: %s. Many are alternatives to each other (1 or 3 years, savings plan or reservation): do not add the amounts up."
+msgstr ""
+
+#: front/config.form.php
+msgid "%s subscription(s) ticked: only these are collected."
+msgstr ""
+
+#: src/Panel.php
+msgid "%s subscription(s) with collection problems"
+msgstr ""
+
+#: src/Panel.php
+msgid "%s to %s"
+msgstr ""
+
+#: src/Panel.php
+msgid "%s to %s against %s to %s. Largest changes in amount."
+msgstr ""
+
+#: src/Panel.php
+msgid "%s with projection above target"
+msgstr ""
+
+#: src/Panel.php
+msgid "%s%% consumed of %s"
+msgstr ""
+
+#: src/Panel.php
+msgid "(%s months)"
+msgstr ""
+
+#: src/Panel.php
+msgid "(partial)"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "0 disables it."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "0 notifies only once."
+msgstr ""
+
+#: src/Panel.php
+msgid "1 year"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "12 months"
+msgstr ""
+
+#: src/Panel.php
+msgid "3 years"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "30 days"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "A collection starts at each ticked hour of each ticked day. Without days or hours, nothing is collected by schedule. Azure updates costs a few times a day: one or two collections a day are enough."
+msgstr ""
+
+#: src/Panel.php
+msgid "A commitment may run out before the end of its term"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "A secret is stored (encrypted). Leave empty to keep it."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Active"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Active alerts"
+msgstr ""
+
+#: src/Panel.php
+msgid "Actual"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Actual × amortized cost"
+msgstr ""
+
+#: src/Panel.php
+msgid "Add"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Address"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Address of the panel"
+msgstr ""
+
+#: src/Panel.php
+msgid "Advisor"
+msgstr ""
+
+#: src/Panel.php
+msgid "Advisor: up to %s/year in a single recommendation"
+msgstr ""
+
+#: src/Panel.php
+msgid "Alert"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Alerts"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Alerts are evaluated after each collection and sent through GLPI notifications (Setup > Notifications, \"Azure Cost alert\")."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "All"
+msgstr ""
+
+#: src/Panel.php
+msgid "Amortized"
+msgstr ""
+
+#: src/Panel.php
+msgid "Amortized cost spreads reservations and savings plans over their use; the difference shows their effect."
+msgstr ""
+
+#: ajax/save.php src/Query.php
+msgid "Amount out of range."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Amounts"
+msgstr ""
+
+#: src/Panel.php
+msgid "Amounts in %s. Dark column: current year · light column: same month of the previous year. Hover a column to see the amount."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "App registration with the Reader and Cost Management Reader roles on the subscriptions (or Billing Reader on the billing account)."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Application (client) ID"
+msgstr ""
+
+#: src/Panel.php
+msgid "Ask an administrator of the plugin to set up the Azure connection."
+msgstr ""
+
+#: src/Panel.php
+msgid "Attention"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Automatic refresh of the panel (seconds)"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Azure Advisor recommendations (cost)"
+msgstr ""
+
+#: src/Config.php
+msgid "Azure Cost"
+msgstr ""
+
+#: src/Install.php
+msgid "Azure Cost - Administrator"
+msgstr ""
+
+#: src/Install.php
+msgid "Azure Cost - Viewer"
+msgstr ""
+
+#: src/Alert.php src/NotificationTargetAlert.php
+msgid "Azure Cost alert"
+msgstr ""
+
+#: src/Install.php
+msgid "Azure Cost panel, budgets, commitments and plugin settings. Created by the Azure Cost plugin."
+msgstr ""
+
+#: src/Collector.php
+msgid "Azure asked to wait (too many requests). Try again in a few minutes."
+msgstr ""
+
+#: src/Alert.php
+msgid "Azure budget at risk: %s"
+msgstr ""
+
+#: src/Alert.php
+msgid "Azure budget exceeded: %s"
+msgstr ""
+
+#: src/Alert.php
+msgid "Azure commitment depleted: %s"
+msgstr ""
+
+#: src/Alert.php
+msgid "Azure commitment may run out early: %s"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Azure connection (collector)"
+msgstr ""
+
+#: src/Alert.php
+msgid "Azure cost collection failed"
+msgstr ""
+
+#: src/Alert.php
+msgid "Azure cost collection problem: %s"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Azure tenant"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Back"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Balance"
+msgstr ""
+
+#: src/Alert.php
+msgid "Balance %1$s, monthly average %2$s: at this rate it runs out on %3$s, before the end of the term (%4$s)."
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Balance depleted"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Balance expected to run out on"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Balance of prepaid commitments (for example Azure Prepayment credits): committed amount minus the cost already consumed."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Breakdown"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Budget and commitments"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Budget at risk"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Budget exceeded"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Budget exceeded or at risk"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Budget of the month"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "By resource group"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "By service"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "By subscription"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Cancel the collection in progress"
+msgstr ""
+
+#: src/Panel.php
+msgid "Change"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Client secret"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Closed months in the trend"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Closed months used for the commitment burn rate"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Collect now"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Collect the whole history"
+msgstr ""
+
+#: front/config.form.php src/Panel.php
+msgid "Collect the whole history again?"
+msgstr ""
+
+#: src/Panel.php
+msgid "Collecting"
+msgstr ""
+
+#: templates/config.html.twig templates/dashboard.html.twig
+msgid "Collection"
+msgstr ""
+
+#: ajax/admin.php
+msgid "Collection canceled."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Collection coverage"
+msgstr ""
+
+#: src/Panel.php
+msgid "Collection in progress: step %s of %s"
+msgstr ""
+
+#: src/Panel.php
+msgid "Collection in progress…"
+msgstr ""
+
+#: src/Panel.php
+msgid "Collection paused"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Collection problem"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Collection problems"
+msgstr ""
+
+#: ajax/admin.php
+msgid "Collection requested. It starts within five minutes."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Collection schedule"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Collections listed"
+msgstr ""
+
+#: src/Collector.php
+msgid "Collects Azure cost data (Azure Cost)"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Comma separated. Empty uses the first keys found."
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Commitment amount"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Commitment at risk"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Commitment balance"
+msgstr ""
+
+#: src/Panel.php
+msgid "Commitment balance depleted"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Commitment depleted"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Commitment depleted or at risk"
+msgstr ""
+
+#: templates/contracttab.html.twig templates/dashboard.html.twig
+msgid "Commitments"
+msgstr ""
+
+#: src/Collector.php
+msgid "Connected. %d subscription(s) visible to the application."
+msgstr ""
+
+#: front/config.form.php
+msgid "Connection failed"
+msgstr ""
+
+#: src/Query.php
+msgid "Connection interrupted; it will be retried on the next collection."
+msgstr ""
+
+#: src/Query.php
+msgid "Consider Microsoft Fabric reservations to save over pay-as-you-go"
+msgstr ""
+
+#: src/Query.php
+msgid "Consider a savings plan to get lower prices"
+msgstr ""
+
+#: src/Query.php
+msgid "Consider virtual machine reserved instances to save over on-demand prices"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Consumed"
+msgstr ""
+
+#: src/Alert.php
+msgid "Consumed %1$s of %2$s. The balance is exhausted."
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Consumption = actual cost of all collected subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice."
+msgstr ""
+
+#: src/Panel.php src/Query.php
+msgid "Cost"
+msgstr ""
+
+#: src/Query.php
+msgid "Cost API rate limit reached; it will be retried on the next collection."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Cost by tag"
+msgstr ""
+
+#: src/ProfileTab.php
+msgid "Cost panel (update: budgets and commitments)"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Cost per day"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Cost per month"
+msgstr ""
+
+#: src/Query.php
+msgid "Cost visibility is disabled for account administrators (EA); the contract administrator must enable it."
+msgstr ""
+
+#: src/Panel.php
+msgid "Could not load data: %s"
+msgstr ""
+
+#: src/Panel.php
+msgid "Could not save: %s"
+msgstr ""
+
+#: templates/contracttab.html.twig
+msgid "Create a commitment from this contract"
+msgstr ""
+
+#: src/Query.php
+msgid "Currency"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Currency (ISO 4217 code)"
+msgstr ""
+
+#: src/Panel.php
+msgid "Current"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Current month"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Current month × previous"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "DEMONSTRATION DATA: the amounts below are fictitious."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Daily average"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Date"
+msgstr ""
+
+#: src/Query.php
+msgid "Day"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Days of the week"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Days re-read by each scheduled collection"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Demonstration data"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Demonstration data is fictitious, flagged by a banner in the panel, and is discarded automatically by the first real collection."
+msgstr ""
+
+#: ajax/admin.php
+msgid "Demonstration data loaded: %d cost rows."
+msgstr ""
+
+#: ajax/admin.php
+msgid "Demonstration data removed."
+msgstr ""
+
+#: src/Panel.php
+msgid "Detail"
+msgstr ""
+
+#: src/Panel.php
+msgid "Difference"
+msgstr ""
+
+#: src/Panel.php
+msgid "Each column is the cost of one day, in %s. Total %s · daily average %s · highest day: %s (%s). Hover a column to see the amount."
+msgstr ""
+
+#: src/Panel.php
+msgid "Each column is the cost of one month, in %s. Total %s · monthly average %s · highest month: %s (%s). Hover a column to see the amount."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Each month against the same month of the previous year. Subscriptions created less than a year ago distort the comparison."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Empty uses the currency with the largest collected total. Example: USD, EUR, BRL."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Empty uses the default note about the data source."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Empty uses the plugin name. Also used in the menu."
+msgstr ""
+
+#: src/Panel.php
+msgid "End (%s)"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "End date"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Enter the amount and save (empty removes the target)."
+msgstr ""
+
+#: front/config.form.php src/Panel.php
+msgid "Error"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Estimated shortfall at the end of the term"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Estimated surplus at the end of the term"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Export CSV"
+msgstr ""
+
+#: src/Collector.php
+msgid "Fill in the tenant, the application (client) ID and the client secret."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Filled in by the boxes above. Advanced: other scopes can be typed, comma separated (for example a billing account)."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Filter"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Filter by resource name, type or group"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Filter resources"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Footer note"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "From"
+msgstr ""
+
+#: src/Panel.php
+msgid "GLPI contract"
+msgstr ""
+
+#: front/config.form.php
+msgid "GLPI time zone (%s)"
+msgstr ""
+
+#: src/Panel.php
+msgid "High"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Hours of the day"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "How much of the cost is identified by a tag (the basis to split cost by system, unit or project). Untagged cost does not appear in the amounts."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Identification"
+msgstr ""
+
+#: src/Panel.php
+msgid "Identified cost"
+msgstr ""
+
+#: src/Panel.php
+msgid "Impact"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Kind of alert"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Label"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Last %d closed months."
+msgstr ""
+
+#: src/Panel.php
+msgid "Last collection ended as \"%s\" (details under Collection): %s"
+msgstr ""
+
+#: src/Panel.php
+msgid "Last collection: %s (%s)"
+msgstr ""
+
+#: src/Panel.php
+msgid "Last day with cost"
+msgstr ""
+
+#: src/Panel.php
+msgid "Last month"
+msgstr ""
+
+#: src/Panel.php
+msgid "Last notification"
+msgstr ""
+
+#: src/Panel.php
+msgid "Last successful query (%s)"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Latest collections"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Lines in the trend tables"
+msgstr ""
+
+#: templates/contracttab.html.twig
+msgid "Link an Azure commitment to this contract"
+msgstr ""
+
+#: templates/contracttab.html.twig
+msgid "Link the existing commitment"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Lists and charts"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Load demonstration data"
+msgstr ""
+
+#: src/Panel.php
+msgid "Low"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Maximum tag keys per subscription"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "May run out before the end"
+msgstr ""
+
+#: src/Panel.php
+msgid "Medium"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Menu section"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Message"
+msgstr ""
+
+#: src/Panel.php
+msgid "Month"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Month projection"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Monthly average (last %s closed months)"
+msgstr ""
+
+#: src/Panel.php
+msgid "Monthly target"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Monthly target per subscription. The projection considers the spend up to yesterday."
+msgstr ""
+
+#: src/Panel.php
+msgid "Months from %s to %s (whole months). %s resource(s), total %s. Showing the top %s."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Months of history in a full collection"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Name"
+msgstr ""
+
+#: templates/contracttab.html.twig
+msgid "Name, dates and amount are suggested from the contract (the amount is the sum of its costs) and can be changed."
+msgstr ""
+
+#: src/Panel.php
+msgid "New commitment"
+msgstr ""
+
+#: templates/contracttab.html.twig
+msgid "No Azure commitment is linked to this contract."
+msgstr ""
+
+#: src/Panel.php
+msgid "No active alert."
+msgstr ""
+
+#: src/Panel.php
+msgid "No amortized cost data yet: wait for the next collection."
+msgstr ""
+
+#: src/Panel.php
+msgid "No collection recorded."
+msgstr ""
+
+#: src/Panel.php
+msgid "No collection yet"
+msgstr ""
+
+#: src/Panel.php
+msgid "No commitment registered."
+msgstr ""
+
+#: src/Panel.php
+msgid "No cost recommendation from Azure Advisor."
+msgstr ""
+
+#: src/Panel.php
+msgid "No data"
+msgstr ""
+
+#: src/Panel.php
+msgid "No data in the period."
+msgstr ""
+
+#: src/Panel.php
+msgid "No data to compare."
+msgstr ""
+
+#: src/Panel.php
+msgid "No history of closed months."
+msgstr ""
+
+#: src/Panel.php
+msgid "No per-resource data yet: wait for the next collection."
+msgstr ""
+
+#: src/Query.php
+msgid "No permission: grant Reader and Cost Management Reader to the application on this subscription."
+msgstr ""
+
+#: src/Panel.php
+msgid "No relevant difference between actual and amortized cost: no reservations or savings plans in use."
+msgstr ""
+
+#: src/Panel.php
+msgid "No resource found."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "No subscription known yet: test the connection to list them."
+msgstr ""
+
+#: src/Panel.php
+msgid "No subscription registered yet."
+msgstr ""
+
+#: front/config.form.php
+msgid "No subscription ticked: every enabled subscription is collected, including new ones."
+msgstr ""
+
+#: src/Panel.php
+msgid "No tag with cost in the period. Without tags, cost cannot be split by system or unit."
+msgstr ""
+
+#: src/Panel.php
+msgid "No target"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Not set. Stored encrypted with the GLPI key; it can also come from the AZURECOST_CLIENT_SECRET environment variable."
+msgstr ""
+
+#: src/Panel.php
+msgid "Note"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Notify again while the situation persists, every (days)"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Now"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "On track"
+msgstr ""
+
+#: templates/config.html.twig templates/contracttab.html.twig
+msgid "Open the panel"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Optional \"back\" button"
+msgstr ""
+
+#: src/NotificationTargetAlert.php templates/config.html.twig
+msgid "Organisation (subtitle)"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Overview"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Panel sections"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Panel title"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Pause between requests to the cost API (seconds)"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Paused"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Paused: nothing is collected, by schedule or by request, until it is active again. A collection in progress resumes where it stopped."
+msgstr ""
+
+#: src/ProfileTab.php
+msgid "Plugin settings and data import"
+msgstr ""
+
+#: src/Panel.php
+msgid "Previous"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Previous month"
+msgstr ""
+
+#: src/Panel.php
+msgid "Previous year"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Profiles created by the plugin:"
+msgstr ""
+
+#: src/Panel.php
+msgid "Projection above target"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Provided by the AZURECOST_CLIENT_SECRET environment variable, which takes precedence."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Raise alerts after each collection"
+msgstr ""
+
+#: src/Install.php
+msgid "Read-only access to the Azure Cost panel. Created by the Azure Cost plugin."
+msgstr ""
+
+#: src/Panel.php
+msgid "Recommendation"
+msgstr ""
+
+#: src/Panel.php
+msgid "Remove"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Remove demonstration data"
+msgstr ""
+
+#: src/Panel.php
+msgid "Remove this commitment?"
+msgstr ""
+
+#: src/Query.php
+msgid "Remove unused resources (unattached disks or IP addresses)"
+msgstr ""
+
+#: src/Query.php
+msgid "Resize or shut down underutilized resources"
+msgstr ""
+
+#: src/Panel.php
+msgid "Resource"
+msgstr ""
+
+#: src/Panel.php src/Query.php
+msgid "Resource group"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Resource groups in the breakdown"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Resources and tags"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Resources listed"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Rights can be adjusted on the \"Azure Cost\" tab of any profile."
+msgstr ""
+
+#: src/Panel.php
+msgid "Rows"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Same stretch of the previous month."
+msgstr ""
+
+#: src/Panel.php
+msgid "Save"
+msgstr ""
+
+#: front/config.form.php
+msgid "Save the settings to apply the selection."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Savings"
+msgstr ""
+
+#: src/Panel.php
+msgid "Savings/month"
+msgstr ""
+
+#: src/Panel.php
+msgid "Savings/year"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Scopes"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Seconds of work per execution of the automatic action"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Sent through GLPI notifications: Setup > Notifications, \"Azure Cost alert\" (recipients and template are edited there)."
+msgstr ""
+
+#: src/Query.php
+msgid "Service"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Services in the breakdown"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Services in the monthly variation"
+msgstr ""
+
+#: src/Panel.php
+msgid "Set the start date: until then consumption is added up from %s, the first day with collected data."
+msgstr ""
+
+#: src/Panel.php
+msgid "Set up the Azure connection, or load demonstration data, in the settings."
+msgstr ""
+
+#: src/Cost.php templates/config.html.twig templates/dashboard.html.twig
+msgid "Settings"
+msgstr ""
+
+#: front/config.form.php
+msgid "Settings saved."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Show the values of the tag"
+msgstr ""
+
+#: src/Panel.php
+msgid "Since"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Source: Azure Cost Management (actual cost). Typical delay of 8 to 24 hours."
+msgstr ""
+
+#: src/Alert.php
+msgid "Spent this month %1$s, above the monthly target of %2$s (%3$s%%). Projection for the month: %4$s."
+msgstr ""
+
+#: src/Panel.php
+msgid "Spent this month: %s"
+msgstr ""
+
+#: src/Panel.php
+msgid "Start (%s)"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Start date"
+msgstr ""
+
+#: src/Panel.php
+msgid "Status"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Status of each subscription visible to the application in the last query to Azure, and of the additional collections (resources, tags, amortized cost, Advisor)."
+msgstr ""
+
+#: front/config.form.php
+msgid "Stop the collection in progress?"
+msgstr ""
+
+#: src/Panel.php src/Query.php templates/dashboard.html.twig
+msgid "Subscription"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Subscriptions to collect"
+msgstr ""
+
+#: src/Panel.php
+msgid "Tag"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Tag keys"
+msgstr ""
+
+#: src/Panel.php
+msgid "Tag value"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Tag values listed"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Takes effect on the next login."
+msgstr ""
+
+#: src/Panel.php
+msgid "Target exceeded"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Tenant ID or domain, e.g. contoso.onmicrosoft.com. Shown in the header and used by the collector."
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "Term"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Test connection and list subscriptions"
+msgstr ""
+
+#: front/config.form.php
+msgid "Testing…"
+msgstr ""
+
+#: ajax/admin.php ajax/save.php
+msgid "The Azure connection is not configured."
+msgstr ""
+
+#: ajax/admin.php ajax/save.php
+msgid "The collection is paused."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "The collection is split in steps and resumes on the next execution."
+msgstr ""
+
+#: src/Query.php
+msgid "The end date must be after the start date."
+msgstr ""
+
+#: src/Query.php
+msgid "The name is required."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "The panel is empty."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "The panel is showing collected data."
+msgstr ""
+
+#: templates/config.html.twig
+msgid "The panel is showing demonstration data"
+msgstr ""
+
+#: src/Alert.php
+msgid "The projection for the month is %1$s, above the monthly target of %2$s. Spent so far: %3$s."
+msgstr ""
+
+#: ajax/admin.php
+msgid "There is collected data. Confirm that it can be replaced."
+msgstr ""
+
+#: src/Panel.php
+msgid "There is no cost data yet."
+msgstr ""
+
+#: ajax/admin.php
+msgid "There is no demonstration data to remove."
+msgstr ""
+
+#: ajax/admin.php
+msgid "There was no collection in progress."
+msgstr ""
+
+#: front/config.form.php
+msgid "This replaces the collected data with fictitious data. Continue?"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Time zone of the schedule"
+msgstr ""
+
+#: src/NotificationTargetAlert.php
+msgid "Title"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "To"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Top resources"
+msgstr ""
+
+#: src/Alert.php src/Panel.php
+msgid "Total (all subscriptions)"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Total in the period"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Trend by resource group"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Trend by service"
+msgstr ""
+
+#: src/Panel.php
+msgid "Type"
+msgstr ""
+
+#: src/Query.php
+msgid "Unknown commitment."
+msgstr ""
+
+#: src/Query.php
+msgid "Unknown contract."
+msgstr ""
+
+#: src/Query.php
+msgid "Unknown subscription."
+msgstr ""
+
+#: templates/contracttab.html.twig
+msgid "Unlink from this contract"
+msgstr ""
+
+#: src/Panel.php templates/dashboard.html.twig
+msgid "Update data"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Uses the values typed above, even before saving. Nothing is collected."
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Variation and trend"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Variation by service"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Variation by subscription"
+msgstr ""
+
+#: src/Panel.php
+msgid "Waiting for collection"
+msgstr ""
+
+#: src/Panel.php
+msgid "Within target"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Year over year"
+msgstr ""
+
+#: src/Panel.php
+msgid "accumulated %s"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "already depleted"
+msgstr ""
+
+#: src/Panel.php
+msgid "amortized"
+msgstr ""
+
+#: front/config.form.php
+msgid "authentication"
+msgstr ""
+
+#: src/Panel.php
+msgid "canceled"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "collection in progress: step %1$s of %2$s"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "collection paused"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "collection requested, waiting for the automatic action"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "connection not configured"
+msgstr ""
+
+#: front/config.form.php
+msgid "costs readable"
+msgstr ""
+
+#: front/config.form.php
+msgid "could not check now"
+msgstr ""
+
+#: src/Panel.php
+msgid "error"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "http(s):// or a path starting with /. Empty hides the button."
+msgstr ""
+
+#: front/config.form.php
+msgid "listing subscriptions"
+msgstr ""
+
+#: src/Panel.php
+msgid "new"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "next scheduled collection"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "no end date"
+msgstr ""
+
+#: front/config.form.php
+msgid "no permission to read costs"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "none (no day or hour ticked)"
+msgstr ""
+
+#: front/config.form.php
+msgid "not checked"
+msgstr ""
+
+#: front/config.form.php
+msgid "not enabled"
+msgstr ""
+
+#: src/Panel.php
+msgid "of %s (%s%%)"
+msgstr ""
+
+#: src/Panel.php
+msgid "ok"
+msgstr ""
+
+#: src/Panel.php
+msgid "partial"
+msgstr ""
+
+#: src/Panel.php
+msgid "previous year"
+msgstr ""
+
+#: src/Panel.php
+msgid "projection %s"
+msgstr ""
+
+#: src/Panel.php
+msgid "projection vs %s (%s)"
+msgstr ""
+
+#: src/Panel.php
+msgid "qty %s"
+msgstr ""
+
+#: src/Panel.php
+msgid "query without error, but no cost in the period"
+msgstr ""
+
+#: src/Panel.php
+msgid "resources"
+msgstr ""
+
+#: src/Panel.php
+msgid "running"
+msgstr ""
+
+#: front/config.form.php
+msgid "settings"
+msgstr ""
+
+#: src/Panel.php templates/contracttab.html.twig
+msgid "start date not set"
+msgstr ""
+
+#: src/Panel.php
+msgid "tags"
+msgstr ""
+
+#: src/Panel.php
+msgid "vs previous"
+msgstr ""
