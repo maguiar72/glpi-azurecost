@@ -13,6 +13,38 @@ Dashboard of Microsoft Azure spending inside GLPI, built on Azure Cost Managemen
 Status: **0.4.3 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
 also come from an import or from the demonstration data set (see the console commands).
 
+## Screenshots
+
+The seven views of the panel, with the demonstration data set (all names and amounts are fictitious).
+
+### Overview
+
+![Overview view of the panel](docs/screenshots/1-overview.png)
+
+### Breakdown
+
+![Breakdown view of the panel](docs/screenshots/2-breakdown.png)
+
+### Variation and trend
+
+![Variation and trend view of the panel](docs/screenshots/3-variation.png)
+
+### Resources and tags
+
+![Resources and tags view of the panel](docs/screenshots/4-resources.png)
+
+### Budget and commitments
+
+![Budget and commitments view of the panel](docs/screenshots/5-budget.png)
+
+### Savings
+
+![Savings view of the panel](docs/screenshots/6-savings.png)
+
+### Collection
+
+![Collection view of the panel](docs/screenshots/7-collection.png)
+
 ## Requirements
 
 GLPI 12.0 (tested on 12.0.1), PHP 8.2+. The import of a legacy database needs the PHP `sqlite3` extension
@@ -97,4 +129,5 @@ strings, updates every `.po` and compiles the `.mo` files (no gettext tools requ
 
 ## License
 
-GPL-3.0-or-later.
+[MIT](LICENSE): free for anyone to use, copy, modify and distribute, including commercially. GLPI itself is
+licensed under the GPL.

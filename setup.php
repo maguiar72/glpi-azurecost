@@ -7,7 +7,7 @@
  * subscription and resource group, month-over-month variation, resources and tags, budgets,
  * prepaid commitments (credit balance), Azure Advisor savings and data-collection coverage.
  *
- * License: GPL-3.0-or-later.
+ * License: MIT (see LICENSE).
  */
 
 use Glpi\Plugin\Hooks;
@@ -53,8 +53,8 @@ function plugin_version_azurecost(): array
     return [
         'name'         => 'Azure Cost',
         'version'      => PLUGIN_AZURECOST_VERSION,
-        'author'       => 'azurecost contributors',
-        'license'      => 'GPLv3+',
+        'author'       => 'Marcos Aguiar',
+        'license'      => 'MIT',
         'homepage'     => '',
         'requirements' => [
             'glpi' => ['min' => PLUGIN_AZURECOST_MIN_GLPI, 'max' => PLUGIN_AZURECOST_MAX_GLPI],
