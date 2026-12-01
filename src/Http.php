@@ -2,46 +2,54 @@
 
 namespace GlpiPlugin\Azurecost;
 
-use GuzzleHttp\Client;
-use GuzzleHttp\Exception\TransferException;
 use RuntimeException;
 
-/** HTTP transport of the collector (Guzzle, bundled with GLPI), using the proxy configured in GLPI. */
+/**
+ * HTTP transport of the plugin, always through the client of GLPI (proxy, exclusions and the rules for
+ * private networks of the instance apply): the Symfony one of GLPI 12, the Guzzle one of GLPI 11.
+ * A redirection is never followed, and a 4xx/5xx answer is returned, not thrown.
+ */
 final class Http
 {
-    private static ?Client $client = null;
-
-    private static function client(): Client
-    {
-        global $CFG_GLPI;
-
-        if (self::$client === null) {
-            $options = ['http_errors' => false, 'timeout' => 120, 'connect_timeout' => 20, 'allow_redirects' => false];
-            if (!empty($CFG_GLPI['proxy_name'])) {
-                $auth = '';
-                if (!empty($CFG_GLPI['proxy_user'])) {
-                    $password = (new \GLPIKey())->decrypt($CFG_GLPI['proxy_passwd'] ?? '') ?: '';
-                    $auth = rawurlencode((string) $CFG_GLPI['proxy_user']) . ':' . rawurlencode((string) $password) . '@';
-                }
-                $options['proxy'] = sprintf('http://%s%s:%d', $auth, $CFG_GLPI['proxy_name'], (int) $CFG_GLPI['proxy_port']);
-            }
-            self::$client = new Client($options);
-        }
-        return self::$client;
-    }
-
     /**
      * @param array<string,string> $headers
      * @return array{status:int,headers:array<string,string>,body:string}
      */
-    public static function request(string $method, string $url, array $headers, ?string $body): array
+    public static function request(string $method, string $url, array $headers, ?string $body, int $timeout = 120, int $connect = 20): array
     {
         try {
-            $response = self::client()->request($method, $url, ['headers' => $headers] + ($body === null ? [] : ['body' => $body]));
-        } catch (TransferException $e) {
-            // Guzzle messages can carry the URL but never the request body or the Authorization header
+            return class_exists(\Glpi\Toolbox\HttpClient::class)
+                ? self::viaGlpi($method, $url, $headers, $body, $timeout, $connect)
+                : self::viaGuzzle($method, $url, $headers, $body, $timeout, $connect);
+        } catch (\Throwable $e) {
+            // messages of the clients can carry the URL but never the request body or the Authorization header
             throw new RuntimeException('Connection error: ' . mb_substr($e->getMessage(), 0, 200));
         }
+    }
+
+    private static function viaGlpi(string $method, string $url, array $headers, ?string $body, int $timeout, int $connect): array
+    {
+        // The context lets an administrator list this class in GLPI_SERVERSIDE_URL_ALLOWED_PRIVATE_NETWORKS_CONTEXTS.
+        // Shortcut: this client has one idle timeout that also covers name resolution and connection (it cannot be
+        // set apart), so it is capped at 60 s: an unreachable network waits 60 s, not 120. Raise it if Azure ever
+        // takes longer than that to start answering a cost query (the steps of a collection take about 7 s).
+        $client = new \Glpi\Toolbox\HttpClient(Cost::class, ['max_redirects' => 0, 'timeout' => min($timeout, 60), 'max_connect_duration' => $connect]);
+        try {
+            $response = $client->request($method, $url, ['headers' => $headers] + ($body === null ? [] : ['body' => $body]));
+        } catch (\Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface $e) {
+            $response = $e->getResponse();
+        }
+        $out = [];
+        foreach ($response->getHeaders(false) as $name => $values) {
+            $out[$name] = implode(', ', $values);
+        }
+        return ['status' => $response->getStatusCode(), 'headers' => $out, 'body' => $response->getContent(false)];
+    }
+
+    private static function viaGuzzle(string $method, string $url, array $headers, ?string $body, int $timeout, int $connect): array
+    {
+        $response = \Toolbox::getGuzzleClient(['http_errors' => false, 'allow_redirects' => false, 'timeout' => $timeout, 'connect_timeout' => $connect])
+            ->request($method, $url, ['headers' => $headers] + ($body === null ? [] : ['body' => $body]));
         $out = [];
         foreach ($response->getHeaders() as $name => $values) {
             $out[$name] = implode(', ', $values);

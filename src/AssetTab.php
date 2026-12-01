@@ -38,12 +38,26 @@ class AssetTab extends Compat\GlpiItem
         $fmt = new NumberFormatter((string) ($_SESSION['glpilanguage'] ?? 'en_GB'), NumberFormatter::CURRENCY);
         $since = date('Y-m-01', strtotime(date('Y-m-01') . ' -11 months'));
         // each resource in the currency its cloud bills
-        $linked = Db::rows(
-            'SELECT l.`resource`, r.`currency`, COALESCE(SUM(r.`amount`),0) v FROM `' . Db::LINKS . '` l
-             LEFT JOIN `' . Db::RESOURCES . '` r ON r.`resource` = l.`resource` AND r.`month` >= ?
-             WHERE l.`itemtype` = ? AND l.`items_id` = ? GROUP BY l.`resource`, r.`currency` ORDER BY v DESC',
-            [$since, $item::class, $item->getID()]
-        );
+        $names = array_column(Db::select(Db::LINKS, ['resource'], ['itemtype' => $item::class, 'items_id' => $item->getID()]), 'resource');
+        // a resource of a subscription that the user may not see is not shown, even when linked to a visible asset
+        $hidden = Entities::hidden();
+        if ($names && $hidden) {
+            $out = array_map('strtolower', array_column(Db::select(Db::RESOURCES, ['resource'], ['resource' => $names, 'scope' => $hidden]), 'resource'));
+            $names = array_values(array_filter($names, static fn ($n) => !in_array(strtolower($n), $out, true)));
+        }
+        $sums = $names ? Db::select(
+            Db::RESOURCES,
+            ['resource', 'currency', Db::agg('SUM', 'amount', 'v')],
+            ['resource' => $names, ['month' => ['>=', $since]]],
+            ['GROUPBY' => ['resource', 'currency']]
+        ) : [];
+        $linked = [];
+        foreach ($names as $name) {
+            $found = array_filter($sums, static fn ($s) => strcasecmp($s['resource'], $name) === 0);
+            // a linked resource without cost in the period is still listed
+            array_push($linked, ...($found ?: [['resource' => $name, 'currency' => null, 'v' => '0']]));
+        }
+        usort($linked, static fn ($a, $b) => (float) $b['v'] <=> (float) $a['v']);
         $money = static fn (float $v, ?string $c): string => (string) $fmt->formatCurrency($v, $c ?? $currency);
         $totals = [];
         foreach ($linked as $r) {
@@ -52,12 +66,13 @@ class AssetTab extends Compat\GlpiItem
         }
         $can_edit = Cost::canUpdate() && $item->can($item->getID(), UPDATE);
         // shortcut: a plain select lists every unlinked resource; switch to a searched dropdown if it reaches thousands
-        $free = !$can_edit ? [] : Db::rows(
-            'SELECT r.`resource`, MAX(r.`resource_group`) grp, MAX(r.`provider`) provider FROM `' . Db::RESOURCES . '` r
-             LEFT JOIN `' . Db::LINKS . '` l ON l.`resource` = r.`resource`
-             WHERE l.`id` IS NULL AND (r.`provider` <> ? OR r.`resource` LIKE ?) GROUP BY r.`resource`',
-            ['azure', '/%']
-        );
+        $taken = array_flip(array_map('strtolower', array_column(Db::select(Db::LINKS, ['resource']), 'resource')));
+        $free = !$can_edit ? [] : array_filter(Db::select(
+            Db::RESOURCES,
+            ['resource', Db::agg('MAX', 'resource_group', 'grp'), Db::agg('MAX', 'provider', 'provider')],
+            ['OR' => ['provider' => ['<>', 'azure'], 'resource' => ['LIKE', '/%']]] + Entities::criteria(),
+            ['GROUPBY' => ['resource']]
+        ), static fn ($r) => !isset($taken[strtolower($r['resource'])]));
         $free = array_map(static fn ($r) => ['id' => $r['resource'], 'label' => Link::shortName($r['resource'])
             . ' (' . ($r['provider'] === 'azure' ? $r['grp'] : Focus::providerName($r['provider'])) . ')'], $free);
         usort($free, static fn ($a, $b) => strnatcasecmp($a['label'], $b['label']));

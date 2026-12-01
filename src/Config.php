@@ -23,6 +23,7 @@ final class Config
             'organization'      => '',     // subtitle, e.g. the organisation name
             'tenant'            => '',     // Azure tenant (id or domain): shown in the header and used by the collector
             'footer_note'       => '',
+            'version_check'     => 1,      // 0 = never ask GitHub for the latest release
             'back_url'          => '',     // optional "back" button (e.g. an intranet portal)
             'back_label'        => '',
             'menu_section'      => 'management',
@@ -74,7 +75,7 @@ final class Config
             'trend_months' => [2, 24], 'average_months' => [1, 12], 'collections_shown' => [1, 100],
             'refresh_seconds' => [0, 3600], 'max_tag_keys' => [1, 20], 'backfill_months' => [1, 60],
             'refresh_days' => [1, 120], 'collect_enabled' => [0, 1], 'time_budget' => [10, 3000], 'request_pause' => [0, 30],
-            'alerts_enabled' => [0, 1], 'alert_budget' => [0, 1], 'alert_commitment' => [0, 1], 'alert_collection' => [0, 1], 'renotify_days' => [0, 365],
+            'version_check' => [0, 1], 'alerts_enabled' => [0, 1], 'alert_budget' => [0, 1], 'alert_commitment' => [0, 1], 'alert_collection' => [0, 1], 'renotify_days' => [0, 365],
         ];
     }
 

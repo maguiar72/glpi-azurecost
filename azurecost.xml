@@ -16,7 +16,7 @@ Dashboard of Microsoft Azure spending inside GLPI, built on Azure Cost Managemen
 - Collector with schedule; Azure Advisor cost recommendations; actual and amortized cost.
 - Monthly budgets, prepaid commitments linked to GLPI contracts, and alerts through GLPI notifications.
 - Azure resources linked to GLPI assets, cost by tag and a check of mandatory tags.
-- Costs of other clouds imported from FOCUS files (CSV or CSV.GZ).
+- Costs of other clouds imported from FOCUS files (CSV or CSV.GZ), and costs by GLPI entity.
             </en>
             <pt>
 Painel dos gastos do Microsoft Azure dentro do GLPI, com dados do Azure Cost Management.
@@ -25,7 +25,7 @@ Painel dos gastos do Microsoft Azure dentro do GLPI, com dados do Azure Cost Man
 - Coletor com agenda; recomendações de custo do Azure Advisor; custo real e amortizado.
 - Orçamentos mensais, compromissos pré-pagos ligados aos contratos do GLPI e alertas pelas notificações do GLPI.
 - Recursos do Azure vinculados aos ativos do GLPI, custo por tag e conferência de tags obrigatórias.
-- Custos de outras nuvens importados de arquivos FOCUS (CSV ou CSV.GZ).
+- Custos de outras nuvens importados de arquivos FOCUS (CSV ou CSV.GZ) e custos por entidade do GLPI.
             </pt>
         </long>
     </description>
@@ -38,6 +38,12 @@ Painel dos gastos do Microsoft Azure dentro do GLPI, com dados do Azure Cost Man
         <author>Marcos Aguiar</author>
     </authors>
     <versions>
+        <version>
+            <num>0.7.0</num>
+            <compatibility>~11.0</compatibility>
+            <compatibility>~12.0</compatibility>
+            <download_url>https://github.com/maguiar72/glpi-azurecost/releases/download/v0.7.0/azurecost-0.7.0.zip</download_url>
+        </version>
         <version>
             <num>0.6.1</num>
             <compatibility>~11.0</compatibility>

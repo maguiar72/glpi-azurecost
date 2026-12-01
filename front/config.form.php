@@ -23,7 +23,12 @@ TemplateRenderer::getInstance()->display('@azurecost/config.html.twig', [
     'weekdays' => [1 => __('Monday'), 2 => __('Tuesday'), 3 => __('Wednesday'), 4 => __('Thursday'), 5 => __('Friday'), 6 => __('Saturday'), 7 => __('Sunday')],
     'timezones' => ['' => sprintf(__('GLPI time zone (%s)', 'azurecost'), (string) ($CFG_GLPI['timezone'] ?? '') ?: date_default_timezone_get())]
         + array_combine(DateTimeZone::listIdentifiers(), DateTimeZone::listIdentifiers()),
-    'subscriptions' => \GlpiPlugin\Azurecost\Db::rows('SELECT `subscription_id` id, `name` FROM `' . \GlpiPlugin\Azurecost\Db::SUBSCRIPTIONS . '` ORDER BY `name`'),
+    'subscriptions' => \GlpiPlugin\Azurecost\Db::select(
+        \GlpiPlugin\Azurecost\Db::SUBSCRIPTIONS,
+        [\GlpiPlugin\Azurecost\Db::col('subscription_id', 'id'), 'name'],
+        [],
+        ['ORDER' => ['name']]
+    ),
     'demo' => ['active' => \GlpiPlugin\Azurecost\Demo::active(), 'real' => \GlpiPlugin\Azurecost\Demo::hasRealData()],
     'js_url' => Cost::url('js/azurecost-config.js') . '?v=' . PLUGIN_AZURECOST_VERSION,
     'css_url' => Cost::url('css/azurecost.css') . '?v=' . PLUGIN_AZURECOST_VERSION,
@@ -55,7 +60,10 @@ TemplateRenderer::getInstance()->display('@azurecost/config.html.twig', [
         'management' => __('Management'), 'tools' => __('Tools'), 'assets' => __('Assets'), 'admin' => __('Administration'),
     ],
     'panel_url' => Cost::url(),
+    'version' => \GlpiPlugin\Azurecost\Version::status(),
     'import_url' => Cost::url('front/import.form.php'),
+    'entity_rows' => \GlpiPlugin\Azurecost\Entities::rows(),
+    'entities_url' => Cost::url('front/entities.form.php'),
     'upload_limit' => (string) ini_get('upload_max_filesize'),
     'profiles' => array_filter([
         (int) Config::get('profile_viewer_id') ? Dropdown::getDropdownName('glpi_profiles', (int) Config::get('profile_viewer_id')) : null,

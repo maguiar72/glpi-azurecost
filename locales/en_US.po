@@ -13,6 +13,10 @@ msgstr "%1$s, line %2$d: %3$s"
 msgid "%1$s: %2$d row(s), %3$d account(s), %4$s to %5$s, billed %6$s"
 msgstr "%1$s: %2$d row(s), %3$d account(s), %4$s to %5$s, billed %6$s"
 
+#: src/Focus.php
+msgid "%1$s: not a CSV file (type %2$s)"
+msgstr "%1$s: not a CSV file (type %2$s)"
+
 #: src/Panel.php
 msgid "%s budget target(s) exceeded"
 msgstr "%s budget target(s) exceeded"
@@ -197,6 +201,10 @@ msgstr "Ask an administrator of the plugin to set up the Azure connection."
 msgid "Asset not found or not allowed."
 msgstr "Asset not found or not allowed."
 
+#: templates/config.html.twig
+msgid "Assign each subscription or account to an entity: a user sees the costs of the ones whose entity is among their own, like any GLPI item. Without an assignment a subscription belongs to the root entity with its child entities, which everyone sees. Budgets, commitments and the collection log are shown only to users who see every subscription."
+msgstr "Assign each subscription or account to an entity: a user sees the costs of the ones whose entity is among their own, like any GLPI item. Without an assignment a subscription belongs to the root entity with its child entities, which everyone sees. Budgets, commitments and the collection log are shown only to users who see every subscription."
+
 #: src/Panel.php
 msgid "Attention"
 msgstr "Attention"
@@ -346,6 +354,10 @@ msgid "Change"
 msgstr "Change"
 
 #: templates/config.html.twig
+msgid "Check for new versions on GitHub"
+msgstr "Check for new versions on GitHub"
+
+#: templates/config.html.twig
 msgid "Client secret"
 msgstr "Client secret"
 
@@ -457,6 +469,10 @@ msgstr "Commitment depleted or at risk"
 msgid "Commitments"
 msgstr "Commitments"
 
+#: templates/import_preview.html.twig
+msgid "Confirm the import"
+msgstr "Confirm the import"
+
 #: src/Collector.php
 msgid "Connected. %d subscription(s) visible to the application."
 msgstr "Connected. %d subscription(s) visible to the application."
@@ -524,6 +540,10 @@ msgstr "Cost per month"
 #: src/Query.php
 msgid "Cost visibility is disabled for account administrators (EA); the contract administrator must enable it."
 msgstr "Cost visibility is disabled for account administrators (EA); the contract administrator must enable it."
+
+#: templates/config.html.twig
+msgid "Costs by entity"
+msgstr "Costs by entity"
 
 #: src/Panel.php
 msgid "Could not load data: %s"
@@ -645,6 +665,10 @@ msgstr "End date"
 msgid "Enter the amount and save (empty removes the target)."
 msgstr "Enter the amount and save (empty removes the target)."
 
+#: front/entities.form.php
+msgid "Entities saved."
+msgstr "Entities saved."
+
 #: front/config.form.php src/Panel.php
 msgid "Error"
 msgstr "Error"
@@ -662,8 +686,8 @@ msgid "Export CSV"
 msgstr "Export CSV"
 
 #: templates/config.html.twig
-msgid "FOCUS cost and usage export of AWS, Google Cloud and others (not Azure, which is collected from its API). Each import replaces, per account, the months it contains: send all the files of a month together. Size limit per file: %s."
-msgstr "FOCUS cost and usage export of AWS, Google Cloud and others (not Azure, which is collected from its API). Each import replaces, per account, the months it contains: send all the files of a month together. Size limit per file: %s."
+msgid "FOCUS cost and usage export of AWS, Google Cloud and others (not Azure, which is collected from its API). Each import replaces, per account, the months it contains: send all the files of a month together. You see what will be imported and confirm before anything is written. Size limit per file: %s."
+msgstr "FOCUS cost and usage export of AWS, Google Cloud and others (not Azure, which is collected from its API). Each import replaces, per account, the months it contains: send all the files of a month together. You see what will be imported and confirm before anything is written. Size limit per file: %s."
 
 #: src/Collector.php
 msgid "Fill in the tenant, the application (client) ID and the client secret."
@@ -705,6 +729,14 @@ msgstr "GLPI contract"
 msgid "GLPI time zone (%s)"
 msgstr "GLPI time zone (%s)"
 
+#: templates/config.html.twig
+msgid "GitHub not reachable from this server"
+msgstr "GitHub not reachable from this server"
+
+#: templates/config.html.twig
+msgid "GitHub request limit reached"
+msgstr "GitHub request limit reached"
+
 #: src/Panel.php
 msgid "High"
 msgstr "High"
@@ -729,13 +761,17 @@ msgstr "Identified cost"
 msgid "Impact"
 msgstr "Impact"
 
-#: templates/config.html.twig
-msgid "Import"
-msgstr "Import"
+#: front/import.form.php
+msgid "Import canceled."
+msgstr "Import canceled."
 
 #: templates/config.html.twig
 msgid "Import costs from other clouds (FOCUS)"
 msgstr "Import costs from other clouds (FOCUS)"
+
+#: templates/import_preview.html.twig
+msgid "Import preview"
+msgstr "Import preview"
 
 #: src/NotificationTargetAlert.php
 msgid "Kind of alert"
@@ -748,6 +784,10 @@ msgstr "Label"
 #: templates/dashboard.html.twig
 msgid "Last %d closed months."
 msgstr "Last %d closed months."
+
+#: templates/config.html.twig
+msgid "Last check: %s"
+msgstr "Last check: %s"
 
 #: src/Panel.php
 msgid "Last collection ended as \"%s\" (details under Collection): %s"
@@ -776,6 +816,10 @@ msgstr "Last successful query (%s)"
 #: templates/dashboard.html.twig
 msgid "Latest collections"
 msgstr "Latest collections"
+
+#: templates/config.html.twig
+msgid "Latest version unknown"
+msgstr "Latest version unknown"
 
 #: templates/config.html.twig
 msgid "Lines in the trend tables"
@@ -965,6 +1009,10 @@ msgstr "No tag with cost in the period. Without tags, cost cannot be split by sy
 msgid "No target"
 msgstr "No target"
 
+#: src/Entities.php
+msgid "Not allowed for a user who sees only some entities."
+msgstr "Not allowed for a user who sees only some entities."
+
 #: templates/config.html.twig
 msgid "Not set. Stored encrypted with the GLPI key; it can also come from the AZURECOST_CLIENT_SECRET environment variable."
 msgstr "Not set. Stored encrypted with the GLPI key; it can also come from the AZURECOST_CLIENT_SECRET environment variable."
@@ -972,6 +1020,10 @@ msgstr "Not set. Stored encrypted with the GLPI key; it can also come from the A
 #: src/Panel.php
 msgid "Note"
 msgstr "Note"
+
+#: templates/import_preview.html.twig
+msgid "Nothing has been written yet. Check the totals against the invoice, then confirm or cancel."
+msgstr "Nothing has been written yet. Check the totals against the invoice, then confirm or cancel."
 
 #: templates/config.html.twig
 msgid "Notify again while the situation persists, every (days)"
@@ -1025,6 +1077,14 @@ msgstr "Paused: nothing is collected, by schedule or by request, until it is act
 msgid "Plugin settings and data import"
 msgstr "Plugin settings and data import"
 
+#: templates/config.html.twig
+msgid "Plugin version"
+msgstr "Plugin version"
+
+#: templates/config.html.twig
+msgid "Preview"
+msgstr "Preview"
+
 #: src/Panel.php
 msgid "Previous"
 msgstr "Previous"
@@ -1049,7 +1109,7 @@ msgstr "Projection above target"
 msgid "Provided by the AZURECOST_CLIENT_SECRET environment variable, which takes precedence."
 msgstr "Provided by the AZURECOST_CLIENT_SECRET environment variable, which takes precedence."
 
-#: src/Query.php templates/dashboard.html.twig
+#: src/Query.php templates/config.html.twig templates/dashboard.html.twig
 msgid "Provider"
 msgstr "Provider"
 
@@ -1061,9 +1121,17 @@ msgstr "Raise alerts after each collection"
 msgid "Read-only access to the Azure Cost panel. Created by the Azure Cost plugin."
 msgstr "Read-only access to the Azure Cost panel. Created by the Azure Cost plugin."
 
+#: templates/config.html.twig
+msgid "Reads the latest release of the plugin once every 12 hours. Nothing is sent but the request. Turn it off on servers without Internet access."
+msgstr "Reads the latest release of the plugin once every 12 hours. Nothing is sent but the request. Turn it off on servers without Internet access."
+
 #: src/Panel.php
 msgid "Recommendation"
 msgstr "Recommendation"
+
+#: templates/config.html.twig
+msgid "Release notes and download"
+msgstr "Release notes and download"
 
 #: src/Panel.php
 msgid "Remove"
@@ -1084,6 +1152,10 @@ msgstr "Remove this commitment?"
 #: src/Query.php
 msgid "Remove unused resources (unattached disks or IP addresses)"
 msgstr "Remove unused resources (unattached disks or IP addresses)"
+
+#: src/Focus.php
+msgid "Replaces %d existing cost row(s)."
+msgstr "Replaces %d existing cost row(s)."
 
 #: src/Query.php
 msgid "Resize or shut down underutilized resources"
@@ -1238,6 +1310,10 @@ msgid "Subscription"
 msgstr "Subscription"
 
 #: templates/config.html.twig
+msgid "Subscription or account"
+msgstr "Subscription or account"
+
+#: templates/config.html.twig
 msgid "Subscriptions to collect"
 msgstr "Subscriptions to collect"
 
@@ -1320,6 +1396,10 @@ msgstr "The panel is showing collected data."
 #: templates/config.html.twig
 msgid "The panel is showing demonstration data"
 msgstr "The panel is showing demonstration data"
+
+#: front/import.form.php
+msgid "The preview expired: select the files again."
+msgstr "The preview expired: select the files again."
 
 #: src/Alert.php
 msgid "The projection for the month is %1$s, above the monthly target of %2$s. Spent so far: %3$s."
@@ -1408,6 +1488,14 @@ msgstr "Unknown subscription."
 #: templates/contracttab.html.twig
 msgid "Unlink from this contract"
 msgstr "Unlink from this contract"
+
+#: templates/config.html.twig
+msgid "Up to date"
+msgstr "Up to date"
+
+#: templates/config.html.twig
+msgid "Update available: %s"
+msgstr "Update available: %s"
 
 #: src/Panel.php templates/dashboard.html.twig
 msgid "Update data"
@@ -1546,6 +1634,10 @@ msgid "no permission to read costs"
 msgstr "no permission to read costs"
 
 #: templates/config.html.twig
+msgid "no release published"
+msgstr "no release published"
+
+#: templates/config.html.twig
 msgid "none (no day or hour ticked)"
 msgstr "none (no day or hour ticked)"
 
@@ -1617,9 +1709,17 @@ msgstr "start date not set"
 msgid "tags"
 msgstr "tags"
 
+#: templates/config.html.twig
+msgid "the check is turned off"
+msgstr "the check is turned off"
+
 #: src/Panel.php
 msgid "unknown"
 msgstr "unknown"
+
+#: templates/config.html.twig
+msgid "unreadable answer"
+msgstr "unreadable answer"
 
 #: src/Panel.php
 msgid "vs previous"

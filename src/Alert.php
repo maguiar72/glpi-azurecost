@@ -104,7 +104,7 @@ class Alert extends Compat\GlpiDbItem
                     ];
                 }
             }
-            $last = Db::row('SELECT `status`, `error` FROM `' . Db::COLLECTIONS . "` WHERE `mode` <> 'focus' ORDER BY `id` DESC LIMIT 1");
+            $last = Db::row(Db::COLLECTIONS, ['status', 'error'], ['mode' => ['<>', 'focus']], ['ORDER' => ['id DESC']]);
             if ($last && $last['status'] === 'error') {
                 $found['collection_problem|*'] = [
                     __('Azure cost collection failed', 'azurecost'),
@@ -176,7 +176,11 @@ class Alert extends Compat\GlpiDbItem
     /** Active alerts for the panel. */
     public static function active(): array
     {
-        return Db::rows('SELECT `id`, `kind`, `name`, `message`, `date_creation`, `date_notified` FROM `' . self::getTable()
-            . '` WHERE `is_active` = 1 ORDER BY `date_creation` DESC');
+        return Db::select(
+            self::getTable(),
+            ['id', 'kind', 'name', 'message', 'date_creation', 'date_notified'],
+            ['is_active' => 1],
+            ['ORDER' => ['date_creation DESC']]
+        );
     }
 }

@@ -35,7 +35,7 @@ final class Importer
             throw new RuntimeException('Not an azure-consumo database (table "custo" not found).');
         }
         $read = static function (string $sql) use ($src): \Generator {
-            $res = $src->query($sql);
+            $res = $src->prepare($sql)->execute();
             while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
                 yield $row;
             }
@@ -49,7 +49,7 @@ final class Importer
             // imported FOCUS files (scope "focus/...") are kept
             $scoped = [Db::COSTS, Db::RESOURCES, Db::TAGS, Db::AMORTIZED, Db::INVENTORY];
             foreach (Db::COLLECTED as $table) {
-                $DB->doQuery("DELETE FROM `{$table}`" . (in_array($table, $scoped, true) ? " WHERE `scope` NOT LIKE 'focus/%'" : ''));
+                Db::clear($table, in_array($table, $scoped, true) ? ['NOT' => ['scope' => ['LIKE', 'focus/%']]] : []);
             }
 
             $rows = [];
@@ -126,7 +126,7 @@ final class Importer
 
             // Settings edited by people: never overwritten silently.
             if ($has('orcamento') && ($with_settings || !countElementsInTable(Db::BUDGETS))) {
-                $DB->doQuery('DELETE FROM `' . Db::BUDGETS . '`');
+                Db::clear(Db::BUDGETS);
                 $rows = [];
                 foreach ($read('SELECT assinatura, valor FROM orcamento') as $r) {
                     $rows[] = [$r['assinatura'], $r['valor']];
@@ -134,7 +134,7 @@ final class Importer
                 $done[Db::BUDGETS] = Db::insertMany(Db::BUDGETS, ['subscription', 'amount'], $rows);
             }
             if ($has('contrato') && ($with_settings || !countElementsInTable(Db::COMMITMENTS))) {
-                $DB->doQuery('DELETE FROM `' . Db::COMMITMENTS . '`');
+                Db::clear(Db::COMMITMENTS);
                 $rows = [];
                 foreach ($read('SELECT * FROM contrato') as $r) {
                     $rows[] = [mb_substr((string) $r['nome'], 0, 255), $r['valor'], $r['inicio'] ?: null, ($r['fim'] ?? null) ?: null];

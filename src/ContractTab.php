@@ -33,7 +33,7 @@ class ContractTab extends Compat\GlpiItem
         $start = $contract->fields['begin_date'] ?: null;
         $months = (int) ($contract->fields['duration'] ?? 0);
         $end = ($start && $months > 0) ? date('Y-m-d', strtotime("{$start} +{$months} months -1 day")) : null;
-        $amount = (float) Db::value('SELECT COALESCE(SUM(`cost`),0) FROM `glpi_contractcosts` WHERE `contracts_id` = ?', [$contract->getID()]);
+        $amount = (float) Db::value('glpi_contractcosts', Db::agg('SUM', 'cost', 'v'), ['contracts_id' => $contract->getID()]);
         $name = trim((string) $contract->fields['name'] . (empty($contract->fields['num']) ? '' : ' (' . $contract->fields['num'] . ')'));
         return ['name' => $name, 'amount' => $amount > 0 ? $amount : null, 'start' => $start, 'end' => $end];
     }

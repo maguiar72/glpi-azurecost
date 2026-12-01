@@ -178,7 +178,7 @@ final class Collector
         if ($slot === null) {
             return false;
         }
-        $last = Db::value('SELECT MAX(`date_start`) FROM `' . Db::COLLECTIONS . "` WHERE `mode` = 'azure'");
+        $last = Db::value(Db::COLLECTIONS, Db::agg('MAX', 'date_start', 'v'), ['mode' => 'azure']);
         return !$last || $last < $slot->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 
@@ -190,9 +190,10 @@ final class Collector
         if ($state === null) {
             return false;
         }
-        Db::exec(
-            'UPDATE `' . Db::COLLECTIONS . "` SET `date_end` = ?, `status` = 'canceled', `row_count` = ? WHERE `id` = ?",
-            [self::utc()->format('Y-m-d H:i:s'), (int) $state['rows'], (int) $state['id']]
+        Db::update(
+            Db::COLLECTIONS,
+            ['date_end' => self::utc()->format('Y-m-d H:i:s'), 'status' => 'canceled', 'row_count' => (int) $state['rows']],
+            ['id' => (int) $state['id']]
         );
         self::saveState(null);
         return true;
@@ -297,9 +298,13 @@ final class Collector
             return ['status' => 'running', 'steps' => $steps, 'rows' => $rows];
         }
         $status = !$state['errors'] ? 'ok' : ($state['rows'] > 0 ? 'partial' : 'error');
-        Db::exec(
-            'UPDATE `' . Db::COLLECTIONS . '` SET `date_end` = ?, `status` = ?, `row_count` = ?, `error` = ? WHERE `id` = ?',
-            [self::utc()->format('Y-m-d H:i:s'), $status, $state['rows'], $state['errors'] ? mb_substr(implode(' | ', $state['errors']), 0, 2000) : null, $state['id']]
+        Db::update(
+            Db::COLLECTIONS,
+            [
+                'date_end' => self::utc()->format('Y-m-d H:i:s'), 'status' => $status, 'row_count' => $state['rows'],
+                'error' => $state['errors'] ? mb_substr(implode(' | ', $state['errors']), 0, 2000) : null,
+            ],
+            ['id' => $state['id']]
         );
         self::saveState(null);
         try {
@@ -313,17 +318,15 @@ final class Collector
     /** Opens a collection and builds its queue; null when it cannot even start (error recorded). */
     private function start(bool $full): ?array
     {
-        global $DB;
-
         // demonstration data never mixes with real data: it is dropped before the first real collection
-        if ((int) Db::value('SELECT COUNT(*) FROM `' . Db::COLLECTIONS . "` WHERE `mode` = 'demo'") > 0) {
+        if (Db::exists(Db::COLLECTIONS, ['mode' => 'demo'])) {
             foreach (Db::COLLECTED as $table) {
-                $DB->doQuery("DELETE FROM `{$table}`");
+                Db::clear($table);
             }
         }
         $today = self::utc('today');
         $month = $today->modify('first day of this month');
-        $full = $full || (int) Db::value('SELECT COUNT(*) FROM `' . Db::COSTS . "` WHERE `provider` = 'azure'") === 0;
+        $full = $full || Db::count(Db::COSTS, ['provider' => 'azure']) === 0;
         if ($full) {
             $from = $month->modify('-' . (max(1, (int) $this->cfg['backfill_months']) - 1) . ' months');
             $from_extra = max($from, $month->modify('-12 months'));
@@ -333,8 +336,7 @@ final class Collector
             $from_extra = $month->modify('-2 months');
             $from_amortized = $from_extra;
         }
-        $DB->insert(Db::COLLECTIONS, ['date_start' => self::utc()->format('Y-m-d H:i:s'), 'mode' => 'azure', 'status' => 'running']);
-        $id = (int) $DB->insertId();
+        $id = Db::insert(Db::COLLECTIONS, ['date_start' => self::utc()->format('Y-m-d H:i:s'), 'mode' => 'azure', 'status' => 'running']);
 
         try {
             $scopes = $this->scopes();
@@ -342,9 +344,10 @@ final class Collector
                 throw new RuntimeException('no subscription visible to the application: grant Reader and Cost Management Reader on the subscriptions (or Billing Reader)');
             }
         } catch (Throwable $e) {
-            Db::exec(
-                'UPDATE `' . Db::COLLECTIONS . "` SET `date_end` = ?, `status` = 'error', `row_count` = 0, `error` = ? WHERE `id` = ?",
-                [self::utc()->format('Y-m-d H:i:s'), mb_substr($e->getMessage(), 0, 2000), $id]
+            Db::update(
+                Db::COLLECTIONS,
+                ['date_end' => self::utc()->format('Y-m-d H:i:s'), 'status' => 'error', 'row_count' => 0, 'error' => mb_substr($e->getMessage(), 0, 2000)],
+                ['id' => $id]
             );
             return null;
         }
@@ -400,18 +403,11 @@ final class Collector
         $now = self::utc()->format('Y-m-d H:i:s');
         if ($kind === 'costs') {
             $state['failed'][] = $scope;   // without the daily cost the rest of the subscription is skipped
-            Db::exec(
-                'INSERT INTO `' . Db::SCOPE_STATUS . '` (`scope`, `last_error`, `error`) VALUES (?, ?, ?)
-                 ON DUPLICATE KEY UPDATE `last_error` = VALUES(`last_error`), `error` = VALUES(`error`)',
-                [$scope, $now, $message]
-            );
+            Db::upsert(Db::SCOPE_STATUS, ['last_error' => $now, 'error' => $message], ['scope' => $scope]);
             return;
         }
         $state['kind_errors'][] = "{$scope}|{$kind}";
-        Db::exec(
-            'INSERT INTO `' . Db::EXTRA_STATUS . '` (`scope`, `kind`, `error`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `error` = VALUES(`error`)',
-            [$scope, $kind, $message]
-        );
+        Db::upsert(Db::EXTRA_STATUS, ['error' => $message], ['scope' => $scope, 'kind' => $kind]);
     }
 
     /** Marks a kind as collected when its last step of the scope ends without any error. */
@@ -426,17 +422,14 @@ final class Collector
         }
         $now = self::utc()->format('Y-m-d H:i:s');
         if ($kind === 'costs') {
-            Db::exec(
-                'INSERT INTO `' . Db::SCOPE_STATUS . '` (`scope`, `last_ok`, `row_count`) VALUES (?, ?, ?)
-                 ON DUPLICATE KEY UPDATE `last_ok` = VALUES(`last_ok`), `row_count` = VALUES(`row_count`), `error` = NULL',
-                [$scope, $now, (int) ($state['scope_rows'][$scope] ?? 0)]
+            Db::upsert(
+                Db::SCOPE_STATUS,
+                ['last_ok' => $now, 'row_count' => (int) ($state['scope_rows'][$scope] ?? 0), 'error' => null],
+                ['scope' => $scope]
             );
             return;
         }
-        Db::exec(
-            'INSERT INTO `' . Db::EXTRA_STATUS . '` (`scope`, `kind`, `last_ok`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `last_ok` = VALUES(`last_ok`), `error` = NULL',
-            [$scope, $kind, $now]
-        );
+        Db::upsert(Db::EXTRA_STATUS, ['last_ok' => $now, 'error' => null], ['scope' => $scope, 'kind' => $kind]);
     }
 
     /** Executes one step; returns the number of rows written. */
@@ -462,7 +455,7 @@ final class Collector
     private function subscriptionName(string $scope): string
     {
         $id = substr($scope, (int) strrpos($scope, '/') + 1);
-        return (string) (Db::value('SELECT `name` FROM `' . Db::SUBSCRIPTIONS . '` WHERE `subscription_id` = ?', [$id]) ?: $id);
+        return (string) (Db::value(Db::SUBSCRIPTIONS, 'name', ['subscription_id' => $id]) ?: $id);
     }
 
     private static function uid(string ...$parts): string
@@ -476,7 +469,7 @@ final class Collector
         $dimension = $by_subscription ? 'ResourceGroupName' : 'SubscriptionName';
         $name = $by_subscription ? $this->subscriptionName($scope) : '';
         $rows = [];
-        foreach ($this->query($scope, 'ActualCost', 'Daily', $from, $to, ['ServiceName', $dimension]) as $r) {
+        foreach ($this->costQuery($scope, 'ActualCost', 'Daily', $from, $to, ['ServiceName', $dimension]) as $r) {
             $d = (string) (int) $r['UsageDate'];
             $day = substr($d, 0, 4) . '-' . substr($d, 4, 2) . '-' . substr($d, 6, 2);
             $subscription = $by_subscription ? $name : ((string) ($r[$dimension] ?? '') ?: '(no subscription)');
@@ -488,7 +481,7 @@ final class Collector
             $rows[$uid][7] += (float) ($r['Cost'] ?? 0);
         }
         return Db::atomic(static function () use ($scope, $from, $to, $rows): int {
-            Db::exec('DELETE FROM `' . Db::COSTS . '` WHERE `scope` = ? AND `day` BETWEEN ? AND ?', [$scope, $from, $to]);
+            Db::delete(Db::COSTS, array_merge(['scope' => $scope], Db::between('day', $from, $to)));
             return Db::insertMany(Db::COSTS, ['uid', 'day', 'scope', 'subscription', 'service', 'resource_group', 'currency', 'amount'], array_values($rows));
         });
     }
@@ -504,7 +497,7 @@ final class Collector
     {
         $name = $this->subscriptionName($scope);
         $rows = [];
-        foreach ($this->query($scope, 'ActualCost', 'Monthly', $from, $to, ['ResourceId', 'ServiceName']) as $r) {
+        foreach ($this->costQuery($scope, 'ActualCost', 'Monthly', $from, $to, ['ResourceId', 'ServiceName']) as $r) {
             $resource = mb_strtolower((string) ($r['ResourceId'] ?? '')) ?: '(no resource)';
             $uid = self::uid($r['month'], $scope, $resource, $r['Currency']);
             $rows[$uid] ??= [$uid, $r['month'], $scope, $name, $resource, (string) ($r['ServiceName'] ?? '') ?: '(no service)',
@@ -518,7 +511,7 @@ final class Collector
     {
         $name = $this->subscriptionName($scope);
         $rows = [];
-        foreach ($this->query($scope, 'AmortizedCost', 'Monthly', $from, $to, ['ServiceName']) as $r) {
+        foreach ($this->costQuery($scope, 'AmortizedCost', 'Monthly', $from, $to, ['ServiceName']) as $r) {
             $service = (string) ($r['ServiceName'] ?? '') ?: '(no service)';
             $uid = self::uid($r['month'], $scope, $service, $r['Currency']);
             $rows[$uid] ??= [$uid, $r['month'], $scope, $name, $service, $r['Currency'], 0.0];
@@ -540,7 +533,7 @@ final class Collector
         $b = new DateTimeImmutable($to);
         foreach (array_slice($keys, 0, max(1, (int) $this->cfg['max_tag_keys'])) as $key) {
             foreach (self::windows($a, $b) as [$w0, $w1]) {
-                foreach ($this->query($scope, 'ActualCost', 'Monthly', $w0->format('Y-m-d'), $w1->format('Y-m-d'), [['type' => 'TagKey', 'name' => $key]]) as $r) {
+                foreach ($this->costQuery($scope, 'ActualCost', 'Monthly', $w0->format('Y-m-d'), $w1->format('Y-m-d'), [['type' => 'TagKey', 'name' => $key]]) as $r) {
                     $value = (string) ($r['TagValue'] ?? '') ?: '(empty)';
                     $uid = self::uid($r['month'], $scope, $key, $value, $r['Currency']);
                     $rows[$uid] ??= [$uid, $r['month'], $scope, $name, $key, $value, $r['Currency'], 0.0];
@@ -556,7 +549,7 @@ final class Collector
         $m0 = substr($from, 0, 7) . '-01';
         $m1 = substr($to, 0, 7) . '-01';
         return Db::atomic(static function () use ($table, $scope, $m0, $m1, $columns, $rows): int {
-            Db::exec("DELETE FROM `{$table}` WHERE `scope` = ? AND `month` BETWEEN ? AND ?", [$scope, $m0, $m1]);
+            Db::delete($table, array_merge(['scope' => $scope], Db::between('month', $m0, $m1)));
             return Db::insertMany($table, $columns, array_values($rows));
         });
     }
@@ -583,7 +576,7 @@ final class Collector
             $url = $page['nextLink'] ?? null;
         }
         return Db::atomic(static function () use ($scope, $rows): int {
-            Db::exec('DELETE FROM `' . Db::RECOMMENDATIONS . '` WHERE `scope` = ?', [$scope]);
+            Db::delete(Db::RECOMMENDATIONS, ['scope' => $scope]);
             return Db::insertMany(Db::RECOMMENDATIONS, ['uid', 'recommendation', 'scope', 'subscription', 'type', 'sku', 'impact', 'problem',
                 'resource', 'term', 'quantity', 'annual_savings', 'monthly_savings', 'currency'], array_values($rows));
         });
@@ -607,7 +600,7 @@ final class Collector
             $url = $page['nextLink'] ?? null;
         }
         return Db::atomic(static function () use ($scope, $rows): int {
-            Db::exec('DELETE FROM `' . Db::INVENTORY . '` WHERE `scope` = ?', [$scope]);
+            Db::delete(Db::INVENTORY, ['scope' => $scope]);
             return Db::insertMany(Db::INVENTORY, ['uid', 'scope', 'subscription', 'resource', 'tags'], array_values($rows));
         });
     }
@@ -636,10 +629,7 @@ final class Collector
             $url = $page['nextLink'] ?? null;
         }
         foreach ($subs as $s) {
-            Db::exec(
-                'INSERT INTO `' . Db::SUBSCRIPTIONS . '` (`subscription_id`, `name`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `name` = VALUES(`name`)',
-                [$s['subscriptionId'], $s['displayName']]
-            );
+            Db::upsert(Db::SUBSCRIPTIONS, ['name' => $s['displayName']], ['subscription_id' => $s['subscriptionId']]);
         }
         return $subs;
     }
@@ -716,7 +706,7 @@ final class Collector
     }
 
     /** Cost Management query, all pages; rows as associative arrays (monthly rows get "month"). */
-    private function query(string $scope, string $type, string $granularity, string $from, string $to, array $grouping): array
+    private function costQuery(string $scope, string $type, string $granularity, string $from, string $to, array $grouping): array
     {
         $body = [
             'type' => $type, 'timeframe' => 'Custom',

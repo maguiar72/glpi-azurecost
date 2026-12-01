@@ -46,20 +46,20 @@ final class Link
         if ($item === null || !$item->can($items_id, UPDATE)) {
             throw new InvalidArgumentException(__('Asset not found or not allowed.', 'azurecost'));
         }
-        if ($resource === '' || !Db::value('SELECT 1 FROM `' . Db::RESOURCES . '` WHERE `resource` = ? LIMIT 1', [$resource])) {
+        if ($resource === '' || !Db::exists(Db::RESOURCES, array_merge(['resource' => Db::lit($resource)], Entities::criteria()))) {
             throw new InvalidArgumentException(__('Unknown resource.', 'azurecost'));
         }
         self::remove($resource);
-        Db::exec(
-            'INSERT INTO `' . Db::LINKS . '` (`uid`, `resource`, `itemtype`, `items_id`, `users_id`, `date_creation`) VALUES (?, ?, ?, ?, ?, ?)',
-            [self::uid($resource), $resource, $itemtype, $items_id, (int) \Session::getLoginUserID(), date('Y-m-d H:i:s')]
-        );
+        Db::insert(Db::LINKS, [
+            'uid' => self::uid($resource), 'resource' => $resource, 'itemtype' => $itemtype, 'items_id' => $items_id,
+            'users_id' => (int) \Session::getLoginUserID(), 'date_creation' => date('Y-m-d H:i:s'),
+        ]);
     }
 
     /** Removes the link of a resource. A link to an asset that no longer exists can always be removed. */
     public static function remove(string $resource): void
     {
-        $link = Db::row('SELECT `itemtype`, `items_id` FROM `' . Db::LINKS . '` WHERE `uid` = ?', [self::uid($resource)]);
+        $link = Db::row(Db::LINKS, ['itemtype', 'items_id'], ['uid' => self::uid($resource)]);
         if ($link === null) {
             return;
         }
@@ -67,7 +67,7 @@ final class Link
         if ($item !== null && !$item->can((int) $link['items_id'], UPDATE)) {
             throw new InvalidArgumentException(__('Asset not found or not allowed.', 'azurecost'));
         }
-        Db::exec('DELETE FROM `' . Db::LINKS . '` WHERE `uid` = ?', [self::uid($resource)]);
+        Db::delete(Db::LINKS, ['uid' => self::uid($resource)]);
     }
 
     /**
@@ -77,7 +77,7 @@ final class Link
     public static function map(): array
     {
         $out = [];
-        foreach (Db::rows('SELECT `resource`, `itemtype`, `items_id` FROM `' . Db::LINKS . '`') as $l) {
+        foreach (Db::select(Db::LINKS, ['resource', 'itemtype', 'items_id']) as $l) {
             $item = self::asset($l['itemtype'], (int) $l['items_id']);
             if ($item === null) {
                 continue;

@@ -12,7 +12,7 @@ Dashboard of Microsoft Azure spending inside GLPI, built on Azure Cost Managemen
 - costs of other clouds (AWS, Google Cloud, …) imported from FOCUS files, with provider and currency filters;
 - coverage of the data collection, and CSV export.
 
-Status: **0.6.1 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
+Status: **0.7.0 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
 also come from an import or from the demonstration data set (see the console commands).
 
 ## Screenshots
@@ -76,7 +76,10 @@ The installation creates:
 4. Click **Test connection and list subscriptions**. It uses the values typed in the form (even before saving),
    authenticates, lists the subscriptions and tells, for each one, whether the application can read costs.
    Tick the subscriptions to collect; with none ticked, every enabled subscription is collected, new ones included.
-5. GLPI must reach `login.microsoftonline.com` and `management.azure.com` (the proxy configured in GLPI is used).
+5. GLPI must reach `login.microsoftonline.com` and `management.azure.com`. Requests go through the HTTP client of
+   GLPI: the proxy and its exclusions apply, redirections are not followed and, on GLPI 12, private networks
+   are refused unless an administrator lists `GlpiPlugin\Azurecost\Cost` in
+   `GLPI_SERVERSIDE_URL_ALLOWED_PRIVATE_NETWORKS_CONTEXTS` (`config/local_define.php`).
 
 The automatic action **Collect** (external mode, every 5 minutes) does the work. A collection is a queue of
 short steps; each execution works for a limited time (setting *Seconds of work per execution*) and the next
@@ -107,7 +110,11 @@ Parquet is not read.
 - **Each import replaces, per account, the months it contains**, so it can be repeated. A month split into
   several files must be imported with all of them at once. Any invalid row refuses the whole import.
 - **Azure rows are refused**: Azure is collected from its API and would be counted twice.
-- Large exports: use the console command; the upload is limited by the PHP settings of the server.
+- **Two steps**: the files are read and summarised first (rows, accounts, period, billed totals and the cost
+  rows that would be replaced), and nothing is written until you confirm. The name and the real type of
+  each file are checked.
+- Large exports: use the console command (`--dry-run` shows the summary only); the upload is limited by the
+  PHP settings of the server.
 - Amounts are never converted. With more than one currency, the panel shows one at a time (filter
   *Currency*). Budgets and their alerts use the default currency. Commitments, Advisor, the collector and
   the collection coverage are Azure only. Subscriptions and accounts are told apart by name.
@@ -124,6 +131,20 @@ Parquet is not read.
   *N* days while it persists (setting); it is closed when the situation ends. Default recipients: the GLPI
   administrator and the plugin administrator profile. Notifications must be enabled in GLPI.
 
+## Costs by entity
+
+In the settings, *Costs by entity* assigns each subscription (and each imported account) to a GLPI entity,
+with or without its child entities. A user sees the costs of the subscriptions whose entity is among the entities
+of their session, by the same rule as any GLPI item, in every view: panel, tabs, CSV export and notifications.
+
+- Nothing changes until someone assigns an entity: a subscription without an assignment belongs to the root
+  entity, recursively, which everyone sees.
+- Budgets, prepaid commitments and the collection log are global: they are shown, and can be edited, only by
+  users who see every subscription. The monthly target of a subscription follows its visibility.
+- A resource linked to a GLPI asset is not listed in the tab of that asset for users who may not see its
+  subscription.
+- Automatic actions and the console have no user and see everything.
+
 ## Assets and mandatory tags
 
 - **Assets**: computers, appliances, network equipment and database instances get an *Azure Cost* tab,
@@ -136,6 +157,13 @@ Parquet is not read.
   (and how much cost) have all of them, and which keys each listed resource lacks. Keys are not case
   sensitive, an empty value counts as missing, and tags of the resource group are not inherited. The tags
   are read from the resources that exist now (the *Reader* role is enough).
+
+## Plugin version
+
+The top of the settings page shows the installed version and the latest release on GitHub. It asks GitHub
+once every 12 hours and sends nothing but the request. This is the only outgoing call that an administrator
+did not set up; turn it off with *Check for new versions on GitHub*, for example on servers without Internet
+access. See also [CHANGELOG.md](CHANGELOG.md) and [SECURITY.md](SECURITY.md).
 
 ## Settings
 

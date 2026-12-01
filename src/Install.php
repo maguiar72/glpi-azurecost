@@ -60,6 +60,7 @@ final class Install
         ProfileRight::deleteProfileRights([Cost::$rightname, Config::RIGHT]);
         CronTask::unregister('azurecost');
         \Config::deleteConfigurationValues(Config::CONTEXT, array_keys(Config::defaults()));
+        Version::forget();
         return true;
     }
 
@@ -167,6 +168,13 @@ final class Install
                 `users_id` int {$sign} NOT NULL DEFAULT '0',
                 `date_creation` timestamp NULL DEFAULT NULL,
                 PRIMARY KEY (`id`), UNIQUE KEY `uid` (`uid`), KEY `item` (`itemtype`,`items_id`)",
+            // 0.7.0: entity of each subscription or account (kept across collections and imports)
+            Db::ENTITIES => "{$id},
+                `scope` varchar(255) NOT NULL,
+                `entities_id` int {$sign} NOT NULL DEFAULT '0',
+                `is_recursive` tinyint NOT NULL DEFAULT '1',
+                `date_mod` timestamp NULL DEFAULT NULL,
+                PRIMARY KEY (`id`), UNIQUE KEY `scope` (`scope`), KEY `entities_id` (`entities_id`)",
             Db::BUDGETS => "{$id},
                 `subscription` varchar(255) NOT NULL,
                 `amount` decimal(20,2) NOT NULL,

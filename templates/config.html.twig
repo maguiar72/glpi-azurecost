@@ -7,8 +7,23 @@
       <a class="btn btn-sm btn-outline-secondary ms-auto" href="{{ panel_url }}"><i class="ti ti-cloud-dollar"></i> {{ __('Open the panel', 'azurecost') }}</a>
     </div>
     <div class="card-body">
+      <div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status">
+        <strong>{{ __('Plugin version', 'azurecost') }}</strong>
+        <span>{{ version.installed }}</span>
+        {% if version.state == 'current' %}
+          <span class="badge bg-green-lt"><i class="ti ti-circle-check"></i> {{ __('Up to date', 'azurecost') }}</span>
+        {% elseif version.state == 'update' %}
+          <span class="badge bg-orange-lt"><i class="ti ti-alert-triangle"></i> {{ __('Update available: %s', 'azurecost')|format(version.latest) }}</span>
+          {% if version.url %}<a href="{{ version.url }}" rel="noopener noreferrer">{{ __('Release notes and download', 'azurecost') }}</a>{% endif %}
+        {% else %}
+          <span class="badge bg-secondary-subtle text-secondary-emphasis"><i class="ti ti-circle-dashed"></i> {{ __('Latest version unknown', 'azurecost') }}</span>
+          <span class="text-secondary small">{{ {disabled: __('the check is turned off', 'azurecost'), limit: __('GitHub request limit reached', 'azurecost'), none: __('no release published', 'azurecost'), unreadable: __('unreadable answer', 'azurecost'), unreachable: __('GitHub not reachable from this server', 'azurecost')}[version.reason] }}</span>
+        {% endif %}
+        {% if version.checked %}<span class="text-secondary small">{{ __('Last check: %s', 'azurecost')|format(version.checked) }}</span>{% endif %}
+      </div>
       <div class="row">
         {{ fields.smallTitle(__('Identification', 'azurecost')) }}
+        {{ fields.dropdownArrayField('version_check', p.version_check, {1: __('Yes'), 0: __('No')}, __('Check for new versions on GitHub', 'azurecost'), {helper: __('Reads the latest release of the plugin once every 12 hours. Nothing is sent but the request. Turn it off on servers without Internet access.', 'azurecost')}) }}
         {{ fields.textField('panel_title', p.panel_title, __('Panel title', 'azurecost'), {helper: __('Empty uses the plugin name. Also used in the menu.', 'azurecost')}) }}
         {{ fields.textField('organization', p.organization, __('Organisation (subtitle)', 'azurecost')) }}
         {{ fields.textField('tenant', p.tenant, __('Azure tenant', 'azurecost'), {helper: __('Tenant ID or domain, e.g. contoso.onmicrosoft.com. Shown in the header and used by the collector.', 'azurecost')}) }}
@@ -132,16 +147,48 @@
     </div>
   </form>
 
+  {% if entity_rows %}
+  <form method="post" action="{{ entities_url }}" class="card mt-3">
+    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+    <div class="card-header"><h3 class="card-title"><i class="ti ti-building"></i> {{ __('Costs by entity', 'azurecost') }}</h3></div>
+    <div class="card-body">
+      <p class="text-secondary small">{{ __('Assign each subscription or account to an entity: a user sees the costs of the ones whose entity is among their own, like any GLPI item. Without an assignment a subscription belongs to the root entity with its child entities, which everyone sees. Budgets, commitments and the collection log are shown only to users who see every subscription.', 'azurecost') }}</p>
+      <table class="table table-sm">
+        <thead><tr>
+          <th>{{ __('Subscription or account', 'azurecost') }}</th><th>{{ __('Provider', 'azurecost') }}</th>
+          <th>{{ __('Entity') }}</th><th>{{ __('Child entities') }}</th>
+        </tr></thead>
+        <tbody>
+          {% for r in entity_rows %}
+            <tr>
+              <td>{{ r.name }}<div class="text-secondary small">{{ r.scope }}</div></td>
+              <td>{{ r.provider }}</td>
+              <td>
+                <input type="hidden" name="scope[{{ loop.index0 }}]" value="{{ r.scope }}">
+                {{ fields.dropdownField('Entity', 'entities_id[' ~ loop.index0 ~ ']', r.entities_id, __('Entity'), {no_label: true}) }}
+              </td>
+              <td><input type="checkbox" class="form-check-input" name="is_recursive[{{ loop.index0 }}]" value="1"{{ r.is_recursive ? ' checked' : '' }} aria-label="{{ __('Child entities') }}: {{ r.name }}"></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer text-end">
+      <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy"></i> {{ __('Save') }}</button>
+    </div>
+  </form>
+  {% endif %}
+
   <form method="post" action="{{ import_url }}" enctype="multipart/form-data" class="card mt-3">
     <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
     <div class="card-header"><h3 class="card-title"><i class="ti ti-upload"></i> {{ __('Import costs from other clouds (FOCUS)', 'azurecost') }}</h3></div>
     <div class="card-body">
       <label class="form-label" for="azc-focus">{{ __('CSV or CSV.GZ files', 'azurecost') }}</label>
       <input type="file" class="form-control" id="azc-focus" name="focus[]" accept=".csv,.gz" multiple required>
-      <p class="text-secondary small mt-2 mb-0">{{ __('FOCUS cost and usage export of AWS, Google Cloud and others (not Azure, which is collected from its API). Each import replaces, per account, the months it contains: send all the files of a month together. Size limit per file: %s.', 'azurecost')|format(upload_limit) }}</p>
+      <p class="text-secondary small mt-2 mb-0">{{ __('FOCUS cost and usage export of AWS, Google Cloud and others (not Azure, which is collected from its API). Each import replaces, per account, the months it contains: send all the files of a month together. You see what will be imported and confirm before anything is written. Size limit per file: %s.', 'azurecost')|format(upload_limit) }}</p>
     </div>
     <div class="card-footer text-end">
-      <button type="submit" class="btn btn-primary"><i class="ti ti-upload"></i> {{ __('Import', 'azurecost') }}</button>
+      <button type="submit" class="btn btn-primary"><i class="ti ti-eye"></i> {{ __('Preview', 'azurecost') }}</button>
     </div>
   </form>
 </div>

@@ -12,7 +12,10 @@ use GlpiPlugin\Azurecost\Collector;
 use GlpiPlugin\Azurecost\Cost;
 use GlpiPlugin\Azurecost\Db;
 use GlpiPlugin\Azurecost\Demo;
+use GlpiPlugin\Azurecost\Entities;
 use GlpiPlugin\Azurecost\Focus;
+use GlpiPlugin\Azurecost\Importer;
+use GlpiPlugin\Azurecost\Version;
 use GlpiPlugin\Azurecost\Panel;
 use GlpiPlugin\Azurecost\Query;
 use Symfony\Component\Console\Input\InputInterface;
@@ -167,9 +170,9 @@ class SelfTestCommand extends AbstractCommand
 
         $this->check('alerts: notification and template are installed', static fn () => countElementsInTable('glpi_notifications', ['itemtype' => Alert::class, 'event' => 'alert']) === 1
             && countElementsInTable('glpi_notificationtemplates', ['itemtype' => Alert::class]) === 1
-            && countElementsInTable('glpi_notificationtargets', ['notifications_id' => (int) Db::value('SELECT `id` FROM `glpi_notifications` WHERE `itemtype` = ?', [Alert::class])]) === 2
+            && countElementsInTable('glpi_notificationtargets', ['notifications_id' => (int) Db::value('glpi_notifications', 'id', ['itemtype' => Alert::class])]) === 2
             ?: 'notification objects missing');
-        $DB->doQuery('DELETE FROM `' . Db::ALERTS . '`');
+        Db::clear(Db::ALERTS);
         \Config::setConfigurationValues(Config::CONTEXT, ['alerts_enabled' => 1, 'alert_budget' => 1, 'alert_commitment' => 1, 'alert_collection' => 1, 'renotify_days' => 7]);
         // notifications switched on in memory only, to see the e-mails being queued
         $saved = [$CFG_GLPI['use_notifications'] ?? 0, $CFG_GLPI['notifications_mailing'] ?? 0, $CFG_GLPI['admin_email'] ?? ''];
@@ -183,7 +186,7 @@ class SelfTestCommand extends AbstractCommand
             $r = Alert::evaluate();
             $kinds = array_column(Alert::active(), 'kind');
             sort($kinds);
-            $mail = Db::row('SELECT `name`, `body_text`, `recipient` FROM `glpi_queuednotifications` WHERE `itemtype` = ? ORDER BY `id` DESC LIMIT 1', [Alert::class]);
+            $mail = Db::row('glpi_queuednotifications', ['name', 'body_text', 'recipient'], ['itemtype' => Alert::class], ['ORDER' => ['id DESC']]);
             return ($r['new'] === 2 && $kinds === ['budget_over', 'commitment_depleted'] && $queued() - $before === 2
                 && $mail && $mail['recipient'] === 'admin@example.org' && str_contains((string) $mail['body_text'], 'dashboard.php') && !str_contains((string) $mail['body_text'], '##'))
                 ?: json_encode([$r, $kinds, $queued() - $before, $mail]);
@@ -191,7 +194,7 @@ class SelfTestCommand extends AbstractCommand
         $this->check('alerts: not repeated while fresh, repeated after the configured days', static function () use ($queued) {
             $before = $queued();
             $same = Alert::evaluate();
-            Db::exec('UPDATE `' . Db::ALERTS . '` SET `date_notified` = ? WHERE `kind` = ?', [date('Y-m-d H:i:s', strtotime('-8 days')), 'budget_over']);
+            Db::update(Db::ALERTS, ['date_notified' => date('Y-m-d H:i:s', strtotime('-8 days'))], ['kind' => 'budget_over']);
             $again = Alert::evaluate();
             return ($same['new'] === 0 && $same['repeated'] === 0 && $again['repeated'] === 1 && $queued() - $before === 1) ?: json_encode([$same, $again, $queued() - $before]);
         });
@@ -205,7 +208,7 @@ class SelfTestCommand extends AbstractCommand
             return ($r['closed'] === 1 && $r['active'] === 1 && $off['closed'] === 1 && $off['active'] === 0 && $disabled['new'] === 0) ?: json_encode([$r, $off, $disabled]);
         });
         [$CFG_GLPI['use_notifications'], $CFG_GLPI['notifications_mailing'], $CFG_GLPI['admin_email']] = $saved;
-        $DB->doQuery('DELETE FROM `' . Db::COMMITMENTS . "` WHERE `name` LIKE 'Self-test%'");
+        Db::delete(Db::COMMITMENTS, ['name' => ['LIKE', 'Self-test%']]);
     }
 
     private function collectorChecks(): void
@@ -213,7 +216,7 @@ class SelfTestCommand extends AbstractCommand
         global $DB;
 
         foreach (Db::COLLECTED as $table) {
-            $DB->doQuery("DELETE FROM `{$table}`");
+            Db::clear($table);
         }
         \Config::setConfigurationValues(Config::CONTEXT, [
             'tenant' => 'fake.example', 'client_id' => 'fake-id', 'client_secret' => (new \GLPIKey())->encrypt('fake-secret'),
@@ -227,7 +230,7 @@ class SelfTestCommand extends AbstractCommand
             $slept += $s;
         };
         $collector = static fn () => new Collector($fake, $sleep);
-        $count = static fn (string $t): int => (int) Db::value("SELECT COUNT(*) FROM `{$t}`");
+        $count = static fn (string $t): int => Db::count($t);
 
         $this->check('collector: secret is stored encrypted and read back', static function () {
             $raw = (string) \Config::getConfigurationValues(Config::CONTEXT, ['client_secret'])['client_secret'];
@@ -245,29 +248,29 @@ class SelfTestCommand extends AbstractCommand
             for ($i = 0; $i < 50 && Collector::state() !== null; $i++) {
                 $r = $collector()->run(600);
             }
-            $last = Db::row('SELECT * FROM `' . Db::COLLECTIONS . '` ORDER BY `id` DESC LIMIT 1');
+            $last = Db::row(Db::COLLECTIONS, [], [], ['ORDER' => ['id DESC']]);
             return (Collector::state() === null && $last['status'] === 'ok' && $last['mode'] === 'azure' && $last['date_end']) ? true : 'ended as ' . json_encode($last);
         });
         $this->check('collector: throttling was retried', static function () use (&$slept) {
             return $slept >= 1 ?: 'no retry';
         });
         $this->check('collector: daily cost stored, groups merged, page 2 read', static function () use ($count) {
-            $days = (int) Db::value('SELECT COUNT(DISTINCT `day`) FROM `' . Db::COSTS . "` WHERE `subscription` = 'Fake A' AND `service` <> 'Paged'");
-            $storage = (float) Db::value('SELECT `amount` FROM `' . Db::COSTS . "` WHERE `subscription` = 'Fake A' AND `service` = 'Storage' ORDER BY `day` DESC LIMIT 1");
-            $paged = (int) Db::value('SELECT COUNT(*) FROM `' . Db::COSTS . "` WHERE `service` = 'Paged'");
-            $subs = (int) Db::value('SELECT COUNT(DISTINCT `subscription`) FROM `' . Db::COSTS . '`');
+            $days = (int) Db::value(Db::COSTS, Db::expr('COUNT(DISTINCT `day`) AS `v`'), ['subscription' => 'Fake A', 'service' => ['<>', 'Paged']]);
+            $storage = (float) Db::value(Db::COSTS, 'amount', ['subscription' => 'Fake A', 'service' => 'Storage'], ['ORDER' => ['day DESC']]);
+            $paged = Db::count(Db::COSTS, ['service' => 'Paged']);
+            $subs = (int) Db::value(Db::COSTS, Db::expr('COUNT(DISTINCT `subscription`) AS `v`'));
             return ($days >= 59 && abs($storage - 3.0) < 0.001 && $paged === 1 && $subs === 2 && $count(Db::COSTS) === 2 * 2 * $days + 1)
                 ?: json_encode([$days, $storage, $paged, $subs, $count(Db::COSTS)]);
         });
         $this->check('collector: resources, amortized cost, tags and Advisor', static function () use ($count) {
-            $rg = Db::value('SELECT `resource_group` FROM `' . Db::RESOURCES . '` LIMIT 1');
-            $tags = array_column(Db::rows('SELECT `tag_value`, `amount` FROM `' . Db::TAGS . "` WHERE `subscription` = 'Fake A'"), 'amount', 'tag_value');
+            $rg = Db::value(Db::RESOURCES, 'resource_group');
+            $tags = array_column(Db::select(Db::TAGS, ['tag_value', 'amount'], ['subscription' => 'Fake A']), 'amount', 'tag_value');
             return ($count(Db::RESOURCES) === 2 && $rg === 'rg-one' && $count(Db::AMORTIZED) === 2 && count($tags) === 2 && isset($tags['(empty)'])
                 && $count(Db::RECOMMENDATIONS) === 2 && $count(Db::SUBSCRIPTIONS) === 3)
                 ?: json_encode([$count(Db::RESOURCES), $rg, $count(Db::AMORTIZED), $tags, $count(Db::RECOMMENDATIONS), $count(Db::SUBSCRIPTIONS)]);
         });
         $this->check('collector: resource tags (inventory)', static function () use ($count) {
-            $row = Db::row('SELECT `resource`, `tags` FROM `' . Db::INVENTORY . '` LIMIT 1');
+            $row = Db::row(Db::INVENTORY, ['resource', 'tags']);
             return ($count(Db::INVENTORY) === 2 && str_ends_with((string) $row['resource'], '/virtualmachines/vm-01') && str_contains((string) $row['tags'], 'erp'))
                 ?: json_encode([$count(Db::INVENTORY), $row]);
         });
@@ -311,7 +314,7 @@ class SelfTestCommand extends AbstractCommand
             $bad = static fn (string $m, string $u, array $h, ?string $b): array => ['status' => 401, 'headers' => [], 'body' => '{"error":"invalid_client","error_description":"secret fake-secret is wrong"}'];
             Collector::request(false);
             $r = (new Collector($bad, static fn (int $s) => null))->run(600);
-            $last = Db::row('SELECT * FROM `' . Db::COLLECTIONS . '` ORDER BY `id` DESC LIMIT 1');
+            $last = Db::row(Db::COLLECTIONS, [], [], ['ORDER' => ['id DESC']]);
             return ($r['status'] === 'error' && $last['status'] === 'error' && str_contains((string) $last['error'], 'invalid_client') && !str_contains((string) $last['error'], 'fake-secret')
                 && Collector::state() === null) ?: json_encode([$r, $last['error']]);
         });
@@ -366,7 +369,7 @@ class SelfTestCommand extends AbstractCommand
             \Config::setConfigurationValues(Config::CONTEXT, ['collect_enabled' => 1]);
             $running = $collector()->run(600, 1);
             $canceled = Collector::cancel();
-            $last = Db::row('SELECT `status`, `date_end` FROM `' . Db::COLLECTIONS . '` ORDER BY `id` DESC LIMIT 1');
+            $last = Db::row(Db::COLLECTIONS, ['status', 'date_end'], [], ['ORDER' => ['id DESC']]);
             return ($paused['status'] === 'paused' && $due === false && $running['status'] === 'running' && $canceled && Collector::state() === null
                 && !Collector::requested() && $last['status'] === 'canceled' && $last['date_end'] && Collector::cancel() === false)
                 ?: json_encode([$paused, $due, $running, $canceled, $last]);
@@ -381,7 +384,7 @@ class SelfTestCommand extends AbstractCommand
                     break;
                 }
             }
-            $demo_left = (int) Db::value('SELECT COUNT(*) FROM `' . Db::COSTS . "` WHERE `subscription` LIKE 'Demo%'");
+            $demo_left = Db::count(Db::COSTS, ['subscription' => ['LIKE', 'Demo%']]);
             return ($was && $r['status'] === 'ok' && !Demo::active() && Demo::hasRealData() && $demo_left === 0 && Demo::clear() === false) ?: json_encode([$was, $r, $demo_left]);
         });
         $this->check('collector: automatic action is registered', static fn () => countElementsInTable('glpi_crontasks', ['itemtype' => Collector::class, 'name' => 'Collect']) === 1 ?: 'not registered');
@@ -396,14 +399,14 @@ class SelfTestCommand extends AbstractCommand
             $path = (string) tempnam(GLPI_TMP_DIR, 'azc');
             file_put_contents($path, $gz ? gzencode($content) : $content);
             $files[] = $path;
-            return [$path => basename($path)];
+            return [$path => basename($path) . ($gz ? '.csv.gz' : '.csv')];
         };
         $head = "ProviderName,ChargePeriodStart,BilledCost,EffectiveCost,BillingCurrency,ServiceName,SubAccountId,SubAccountName,ResourceId,Tags\n";
         $arn = 'arn:aws:rds:us-east-1:1:db:Self-Test-DB';
         $aws = "AWS,{$month}-01T00:00:00Z,10.5,9,USD,Amazon RDS,111,Self AWS,{$arn},\"{\"\"System\"\":\"\"erp\"\"}\"\n"
             . "AWS,{$month}-02T00:00:00Z,1.5E1,15,USD,Amazon S3,111,Self AWS,,{}\n";
         $gcp = "Google Cloud,{$month}-03 00:00:00 UTC,7,7,{$azure},Compute Engine,p-1,Self GCP,//compute/vm-1,\"[{\"\"key\"\":\"\"system\"\",\"\"value\"\":\"\"web\"\"}]\"\n";
-        $sum = static fn (string $provider): float => (float) Db::value('SELECT COALESCE(SUM(`amount`),0) FROM `' . Db::COSTS . '` WHERE `provider` = ?', [$provider]);
+        $sum = static fn (string $provider): float => (float) Db::value(Db::COSTS, Db::agg('SUM', 'amount', 'v'), ['provider' => $provider]);
         $before = $sum('azure');
         $commitment = Query::saveCommitment(0, 'Self-test focus', 1e9, '2000-01-01', null);
         $consumed = static fn (): float => array_column(Query::commitmentList($azure), 'consumed', 'id')[$commitment];
@@ -465,8 +468,8 @@ class SelfTestCommand extends AbstractCommand
         });
         $this->check('text "null" is stored as text', static function () use ($file, $head, $month) {
             Focus::import($file($head . "AWS,{$month}-01,1,1,USD,NULL,222,null,r-null,\"{\"\"k\"\":\"\"null\"\"}\"\n"));
-            return (Db::value('SELECT `tag_value` FROM `' . Db::TAGS . "` WHERE `scope` = 'focus/aws/222'") === 'null'
-                && Db::value('SELECT `service` FROM `' . Db::COSTS . "` WHERE `scope` = 'focus/aws/222'") === 'NULL') ?: 'turned into NULL';
+            return (Db::value(Db::TAGS, 'tag_value', ['scope' => 'focus/aws/222']) === 'null'
+                && Db::value(Db::COSTS, 'service', ['scope' => 'focus/aws/222']) === 'NULL') ?: 'turned into NULL';
         });
         $this->check('CSV export: no cell runs as a formula', static function () use ($file, $head, $month) {
             Focus::import($file($head . "AWS,{$month}-01,-5,-5,USD,@SUM(A1),333,=1+1,,\n"));
@@ -518,8 +521,212 @@ class SelfTestCommand extends AbstractCommand
             $arm->invoke($collector, 'https://management.azure.com:443/subscriptions?$skiptoken=1');
             return in_array('https://management.azure.com:443/subscriptions?$skiptoken=1', $sent, true) ?: 'port 443 refused';
         });
+        $this->check('focus: only CSV files, by name and by real type', static function () use ($file, $head) {
+            $binary = (string) tempnam(GLPI_TMP_DIR, 'azc');
+            file_put_contents($binary, random_bytes(64) . "\0\0");
+            $text = (string) array_key_first($file($head));
+            $refused = 0;
+            foreach ([[$binary => 'costs.csv'], [$text => 'costs.exe']] as $set) {
+                try {
+                    Focus::import($set);
+                } catch (\InvalidArgumentException) {
+                    $refused++;
+                }
+            }
+            unlink($binary);
+            return $refused === 2 ?: "{$refused} refused";
+        });
+        $this->check('legacy SQLite import replaces the Azure data and keeps the FOCUS files', static function () use ($file, $head, $aws) {
+            if (!extension_loaded('sqlite3')) {
+                return true;
+            }
+            Focus::import($file($head . $aws));
+            $path = (string) tempnam(GLPI_TMP_DIR, 'azc');
+            $lite = new \SQLite3($path);
+            $lite->exec("CREATE TABLE custo (dia TEXT, escopo TEXT, assinatura TEXT, servico TEXT, grupo TEXT, moeda TEXT, valor REAL);
+                INSERT INTO custo VALUES ('2026-01-01', '/subscriptions/x', 'Legacy', 'VM', 'rg', 'USD', 5.5), ('2026-01-02', '/subscriptions/x', 'Legacy', 'VM', 'rg', 'USD', 6);
+                CREATE TABLE orcamento (assinatura TEXT, valor REAL); INSERT INTO orcamento VALUES ('Legacy', 50);");
+            $lite->close();
+            Db::clear(Db::BUDGETS);
+            $done = Importer::fromSqlite($path);
+            unlink($path);
+            return ($done[Db::COSTS] === 2 && Db::count(Db::COSTS, ['provider' => 'azure']) === 2 && Db::count(Db::COSTS, ['provider' => 'aws']) > 0
+                && ($done[Db::BUDGETS] ?? 0) === 1) ?: json_encode([$done, Db::count(Db::COSTS, ['provider' => 'azure']), Db::count(Db::COSTS, ['provider' => 'aws'])]);
+        });
+        $this->check('focus: preview writes nothing and says what it replaces', static function () use ($file, $head, $aws) {
+            Focus::import($file($head . $aws));
+            $before = Db::count(Db::COSTS);
+            $preview = Focus::import($file($head . $aws), true);
+            $lines = Focus::describe($preview);
+            return (Db::count(Db::COSTS) === $before && ($preview['aws']['replaces'] ?? 0) === 2
+                && str_contains($lines[0], 'AWS') && str_contains($lines[0], '2')) ?: json_encode([$before, $preview]);
+        });
         Query::deleteCommitment($commitment);
         array_map('unlink', $files);
+    }
+
+    private function entityChecks(): void
+    {
+        global $DB;
+
+        $month = date('Y-m', strtotime(date('Y-m-01') . ' -1 month'));
+        $path = (string) tempnam(GLPI_TMP_DIR, 'azc');
+        file_put_contents($path, "ProviderName,ChargePeriodStart,BilledCost,BillingCurrency,ServiceName,SubAccountId,SubAccountName,ResourceId\n"
+            . "AWS,{$month}-05,40,USD,Amazon S3,999,Other AWS,arn:aws:s3:::bucket-hidden\n");
+        Focus::import([$path => 'entities.csv']);
+        unlink($path);
+        $hiddenScope = 'focus/aws/999';
+        $make = static function (string $name, int $parent) use ($DB): int {
+            $DB->insert('glpi_entities', ['name' => $name, 'entities_id' => $parent, 'completename' => $name, 'level' => $parent ? 2 : 1]);
+            return (int) $DB->insertId();
+        };
+        $ea = $make('azc-a', 0);
+        $eb = $make('azc-b', 0);
+        $child = $make('azc-a-child', $ea);
+        $saved = $_SESSION;
+        $as = static function (array $active, array $parents = []): void {
+            $_SESSION['glpiactiveentities'] = $active;
+            $_SESSION['glpiactiveentities_string'] = "'" . implode("','", $active) . "'";
+            $_SESSION['glpiactive_entity'] = $active[0];
+            $_SESSION['glpiparententities'] = $parents;
+            $_SESSION['glpishowallentities'] = 0;
+            $_SESSION['glpiID'] = 2;
+            $_SESSION['glpiactiveprofile'] = ['computer' => READ | UPDATE, 'contract' => READ, Cost::$rightname => READ | UPDATE,
+                Config::RIGHT => READ | UPDATE, 'interface' => 'central'];
+        };
+        $q = ['from' => "{$month}-01", 'to' => date('Y-m-d'), 'provider' => 'aws'];
+        $total = static fn (array $extra = []) => Query::data($q + $extra)['total'];
+        // every other AWS account of the earlier checks counts as the user's own
+        $own = (float) Db::value(Db::COSTS, Db::agg('SUM', 'amount', 'v'), ['provider' => 'aws', 'NOT' => ['scope' => $hiddenScope], ['day' => ['>=', "{$month}-01"]]]);
+        $other = (float) Db::value(Db::COSTS, Db::agg('SUM', 'amount', 'v'), ['scope' => $hiddenScope]);
+        $set = static fn (int $entity, int $recursive) => Db::upsert(Db::ENTITIES, ['entities_id' => $entity, 'is_recursive' => $recursive], ['scope' => $hiddenScope]);
+
+        try {
+            $as([$eb]);
+            $this->check('entities: nothing assigned, everybody sees everything', static function () use ($total, $own, $other) {
+                return (Entities::hidden() === [] && abs($total() - ($own + $other)) < 0.01) ?: json_encode([Entities::hidden(), $total(), $own, $other]);
+            });
+            $set($ea, 0);
+            $this->check('entities: a scope of another entity is left out of every view', static function () use ($total, $own, $q, $hiddenScope) {
+                $mine = Query::resources($q);
+                $state = Query::state($q);
+                $export = array_column(Query::export($q), 1);
+                $csv = implode('|', $export);
+                return (Entities::hidden() === [$hiddenScope] && abs($total() - $own) < 0.01
+                    && !in_array('Other AWS', $state['subscriptions'], true) && !str_contains($csv, 'Other AWS')
+                    && !str_contains(json_encode($mine), 'bucket-hidden') && !str_contains(json_encode(Query::tags($q)), 'Other AWS')
+                    && !str_contains(json_encode(Query::detail($q)), 'Other AWS') && !str_contains(json_encode(Query::variation($q)), 'Other AWS'))
+                    ?: json_encode([Entities::hidden(), $total(), $own]);
+            });
+            $this->check('entities: budget total, commitments and the collection log are for who sees everything', static function () {
+                $keys = array_column(Query::budgetList(Query::currency()), 'k');
+                $cov = Query::coverage([]);
+                $refused = 0;
+                foreach ([static fn () => Query::saveBudget('*', 10.0), static fn () => Query::saveBudget('Other AWS', 10.0),
+                    static fn () => Query::saveCommitment(0, 'x', 10.0, null, null), static fn () => Query::deleteCommitment(1),
+                    static fn () => Query::linkCommitment(1, 0)] as $try) {
+                    try {
+                        $try();
+                    } catch (\InvalidArgumentException) {
+                        $refused++;
+                    }
+                }
+                return (!in_array('*', $keys, true) && Query::commitmentList(Query::currency()) === [] && $cov['collections'] === [] && $cov['alerts'] === [] && $refused === 5)
+                    ?: json_encode([$keys, $cov['collections'], $refused]);
+            });
+            $this->check('entities: a hidden resource is not listed in the tab of a visible asset', static function () use ($DB, $q, $as, $eb) {
+                $DB->insert('glpi_computers', ['name' => 'azc-vm', 'entities_id' => 0]);
+                $id = (int) $DB->insertId();
+                $as([0]);
+                $_SESSION['glpishowallentities'] = 1;
+                Link::set('arn:aws:s3:::bucket-hidden', \Computer::class, $id);
+                $computer = new \Computer();
+                $computer->getFromDB($id);
+                $full = AssetTab::render($computer);
+                $_SESSION['glpishowallentities'] = 0;
+                $as([$eb]);
+                $hidden = AssetTab::render($computer);
+                return (str_contains($full, 'bucket-hidden') && !str_contains($hidden, 'bucket-hidden')) ?: 'tab leaks the resource';
+            });
+            $this->check('entities: who sees the entity sees the scope; child entities only when recursive', static function () use ($as, $set, $ea, $child, $total, $own, $other, $hiddenScope) {
+                $as([$ea]);
+                $direct = Entities::hidden() === [] && abs($total() - ($own + $other)) < 0.01;
+                $as([$child], [0, $ea]);
+                $not_recursive = Entities::hidden() === [$hiddenScope];
+                $set($ea, 1);
+                $recursive = Entities::hidden() === [];
+                return ($direct && $not_recursive && $recursive) ?: json_encode([$direct, $not_recursive, $recursive]);
+            });
+            $this->check('entities: the settings form assigns only entities the user can reach', static function () use ($as, $ea, $eb, $child, $hiddenScope) {
+                $as([$ea]);
+                $post = static fn (int $entity, ?int $recursive) => ['scope' => [0 => $hiddenScope, 1 => 'not/a/scope'], 'entities_id' => [0 => $entity, 1 => $ea],
+                    'is_recursive' => $recursive ? [0 => 1] : []];
+                $refused = Entities::save($post($eb, 1));
+                $kept = (int) Db::value(Db::ENTITIES, 'entities_id', ['scope' => $hiddenScope]);
+                $done = Entities::save($post($ea, 0));
+                $row = Db::row(Db::ENTITIES, [], ['scope' => $hiddenScope]);
+                $as([0, $ea, $eb, $child]);
+                Entities::save($post(0, 1));
+                return ($refused === 0 && $kept === $ea && $done === 1 && (int) $row['is_recursive'] === 0 && !Db::exists(Db::ENTITIES, ['scope' => $hiddenScope]))
+                    ?: json_encode([$refused, $kept, $done, $row]);
+            });
+            $this->check('entities: the automatic actions and the console see everything', static function () use ($set, $ea, $saved) {
+                $set($ea, 0);
+                $keep = $_SESSION;
+                $_SESSION = $saved;
+                unset($_SESSION['glpiID']);
+                $none = Entities::hidden() === [];
+                $_SESSION = $keep;
+                return $none ?: 'restricted without a user';
+            });
+        } finally {
+            $_SESSION = $saved;
+        }
+    }
+
+    private function versionChecks(): void
+    {
+        $answer = static fn (int $status, string $body) => static fn () => ['status' => $status, 'headers' => [], 'body' => $body];
+        $calls = 0;
+        $count = static function (callable $transport) use (&$calls): callable {
+            return static function () use ($transport, &$calls) {
+                $calls++;
+                return $transport();
+            };
+        };
+        Version::forget();
+        $this->check('version box: update found, link only to GitHub', function () use ($answer, $count, &$calls) {
+            $s = Version::status($count($answer(200, '{"tag_name":"v99.0.0","html_url":"https://github.com/maguiar72/glpi-azurecost/releases/tag/v99.0.0"}')));
+            $again = Version::status($count($answer(500, '')));
+            return ($s['state'] === 'update' && $s['latest'] === '99.0.0' && str_starts_with((string) $s['url'], 'https://github.com/')
+                && $again['state'] === 'update' && $calls === 1) ?: json_encode([$s, $calls]);
+        });
+        Version::forget();
+        $this->check('version box: a link elsewhere is dropped, an old release is "up to date"', function () use ($answer, $count) {
+            $s = Version::status($count($answer(200, '{"tag_name":"0.0.1","html_url":"https://example.org/x"}')));
+            return ($s['state'] === 'current' && $s['url'] === null) ?: json_encode($s);
+        });
+        Version::forget();
+        $this->check('version box: failures give a reason, wait an hour, never break the page', function () use ($answer, $count, &$calls) {
+            $calls = 0;
+            $a = Version::status($count(static fn () => throw new \RuntimeException('down')));
+            $b = Version::status($count($answer(200, '{"tag_name":"v9.9.9"}')));
+            Version::forget();
+            $c = Version::status($count($answer(403, '{}')));
+            Version::forget();
+            $d = Version::status($count($answer(200, 'not json')));
+            return ($a['state'] === 'unknown' && $a['reason'] === 'unreachable' && $b['state'] === 'unknown' && $calls === 3
+                && $c['reason'] === 'limit' && $d['reason'] === 'unreadable') ?: json_encode([$a, $b, $c, $d, $calls]);
+        });
+        Version::forget();
+        $this->check('version box: turned off, no request at all', function () use ($count, &$calls) {
+            \Config::setConfigurationValues(Config::CONTEXT, ['version_check' => 0]);
+            $calls = 0;
+            $s = Version::status($count(static fn () => ['status' => 200, 'headers' => [], 'body' => '{}']));
+            \Config::setConfigurationValues(Config::CONTEXT, ['version_check' => 1]);
+            return ($s['reason'] === 'disabled' && $calls === 0) ?: json_encode([$s, $calls]);
+        });
+        Version::forget();
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -535,12 +742,12 @@ class SelfTestCommand extends AbstractCommand
             && countElementsInTable('glpi_profilerights', ['name' => Config::RIGHT]) > 0 ?: 'rights not found');
         $this->check('viewer profile: read-only panel', static function () {
             $id = (int) Config::get('profile_viewer_id');
-            $r = array_column(Db::rows('SELECT `name`, `rights` FROM `glpi_profilerights` WHERE `profiles_id` = ? AND `name` IN (?, ?)', [$id, Cost::$rightname, Config::RIGHT]), 'rights', 'name');
+            $r = array_column(Db::select('glpi_profilerights', ['name', 'rights'], ['profiles_id' => $id, 'name' => [Cost::$rightname, Config::RIGHT]]), 'rights', 'name');
             return ($id > 0 && (int) ($r[Cost::$rightname] ?? -1) === READ && (int) ($r[Config::RIGHT] ?? -1) === 0) ?: 'got ' . json_encode($r);
         });
         $this->check('administrator profile: panel update + settings', static function () {
             $id = (int) Config::get('profile_admin_id');
-            $r = array_column(Db::rows('SELECT `name`, `rights` FROM `glpi_profilerights` WHERE `profiles_id` = ? AND `name` IN (?, ?)', [$id, Cost::$rightname, Config::RIGHT]), 'rights', 'name');
+            $r = array_column(Db::select('glpi_profilerights', ['name', 'rights'], ['profiles_id' => $id, 'name' => [Cost::$rightname, Config::RIGHT]]), 'rights', 'name');
             return ($id > 0 && (int) ($r[Cost::$rightname] ?? -1) === (READ | UPDATE) && (int) ($r[Config::RIGHT] ?? -1) === (READ | UPDATE)) ?: 'got ' . json_encode($r);
         });
         $this->check('translations add no markup, address or script', static function () {
@@ -688,15 +895,18 @@ class SelfTestCommand extends AbstractCommand
             $this->phase3Checks();
             $this->collectorChecks();
             $this->focusChecks();
+            $this->entityChecks();
+            $this->versionChecks();
             $this->check('panel renders', static function () {
                 $html = TemplateRenderer::getInstance()->render('@azurecost/dashboard.html.twig', Panel::context());
                 return (str_contains($html, 'id="azc-boot"') && str_contains($html, 'azc-view-collection')) ?: 'markers not found';
             });
             $this->check('settings form renders', static function () {
+                $_SESSION['glpiactive_entity'] ??= 0;   // the entity dropdowns read it
                 $html = TemplateRenderer::getInstance()->render('@azurecost/config.html.twig', [
                     'title' => Config::title(), 'p' => Config::forForm(), 'sections' => ['management' => 'Management'], 'panel_url' => '#', 'profiles' => [], 'has_secret' => false, 'secret_from_env' => false,
                     'status' => Collector::status(), 'schedule' => Collector::schedule(), 'weekdays' => [1 => 'Monday'], 'timezones' => ['' => 'GLPI'],
-                    'subscriptions' => [['id' => 'aaaa', 'name' => 'Fake A']], 'import_url' => '#', 'upload_limit' => '2M', 'demo' => ['active' => false, 'real' => false], 'js_url' => '#', 'css_url' => '#', 'boot_json' => '{}',
+                    'subscriptions' => [['id' => 'aaaa', 'name' => 'Fake A']], 'import_url' => '#', 'entities_url' => '#', 'entity_rows' => Entities::rows(), 'upload_limit' => '2M', 'version' => Version::status(static fn () => ['status' => 500, 'headers' => [], 'body' => '']), 'demo' => ['active' => false, 'real' => false], 'js_url' => '#', 'css_url' => '#', 'boot_json' => '{}',
                 ]);
                 return (str_contains($html, 'name="refresh_seconds"') && str_contains($html, 'name="client_secret"') && !str_contains($html, 'fake-secret')
                     && str_contains($html, 'id="azc-test"') && str_contains($html, 'name="collect_hours[]"') && str_contains($html, 'value="/subscriptions/aaaa"') && str_contains($html, 'data-action="demo_load"')) ?: 'field not found';
@@ -704,7 +914,7 @@ class SelfTestCommand extends AbstractCommand
         } finally {
             $DB->rollBack();
         }
-        $this->check('nothing persisted by the test', static fn () => (int) Db::value('SELECT COUNT(*) FROM `' . Db::COMMITMENTS . "` WHERE `name` = 'Self-test'") === 0 ?: 'leftover rows');
+        $this->check('nothing persisted by the test', static fn () => Db::count(Db::COMMITMENTS, ['name' => 'Self-test']) === 0 ?: 'leftover rows');
 
         $output->writeln($this->failures ? "<error>{$this->failures} check(s) failed.</error>" : '<info>All checks passed.</info>');
         return $this->failures ? self::FAILURE : self::SUCCESS;

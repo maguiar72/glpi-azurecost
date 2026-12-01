@@ -24,7 +24,7 @@ class DemoCommand extends AbstractCommand
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $real = (int) Db::value('SELECT COUNT(*) FROM `' . Db::COLLECTIONS . "` WHERE `mode` <> 'demo'");
+        $real = Db::count(Db::COLLECTIONS, ['mode' => ['<>', 'demo']]);
         if ($real > 0 && !$input->getOption('force')) {
             $output->writeln('<error>There is collected (non-demo) data. Use --force to replace it.</error>');
             return self::FAILURE;

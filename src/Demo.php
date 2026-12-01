@@ -24,13 +24,13 @@ final class Demo
     /** True when the data shown is the demonstration set. */
     public static function active(): bool
     {
-        return (int) Db::value('SELECT COUNT(*) FROM `' . Db::COLLECTIONS . "` WHERE `mode` = 'demo'") > 0;
+        return Db::exists(Db::COLLECTIONS, ['mode' => 'demo']);
     }
 
     /** True when there is collected or imported (non-demo) data. */
     public static function hasRealData(): bool
     {
-        return (int) Db::value('SELECT COUNT(*) FROM `' . Db::COLLECTIONS . "` WHERE `mode` <> 'demo'") > 0;
+        return Db::exists(Db::COLLECTIONS, ['mode' => ['<>', 'demo']]);
     }
 
     /** Removes the demonstration data (does nothing when the data is real). */
@@ -40,9 +40,8 @@ final class Demo
             return false;
         }
         Db::atomic(static function (): void {
-            global $DB;
             foreach (Db::COLLECTED as $table) {
-                $DB->doQuery("DELETE FROM `{$table}`");
+                Db::clear($table);
             }
         });
         return true;
@@ -104,7 +103,7 @@ final class Demo
         }
         try {
             foreach (Db::COLLECTED as $table) {
-                $DB->doQuery("DELETE FROM `{$table}`");
+                Db::clear($table);
             }
             $n = Db::insertMany(Db::COSTS, ['uid', 'day', 'scope', 'subscription', 'service', 'resource_group', 'currency', 'amount'], $costs);
             Db::insertMany(Db::RESOURCES, ['uid', 'month', 'scope', 'subscription', 'resource', 'service', 'resource_group', 'currency', 'amount'], $resources);
