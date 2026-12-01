@@ -45,6 +45,7 @@
         {{ fields.textField('scopes', p.scopes, __('Scopes', 'azurecost'), {helper: __('Filled in by the boxes above. Advanced: other scopes can be typed, comma separated (for example a billing account).', 'azurecost')}) }}
         {{ fields.textField('tags', p.tags, __('Tag keys', 'azurecost'), {helper: __('Comma separated. Empty uses the first keys found.', 'azurecost')}) }}
         {{ fields.numberField('max_tag_keys', p.max_tag_keys, __('Maximum tag keys per subscription', 'azurecost'), {min: 1, max: 20}) }}
+        {{ fields.textField('mandatory_tags', p.mandatory_tags, __('Mandatory tags', 'azurecost'), {helper: __('Comma separated tag keys every resource should have. The panel shows which resources lack them. Empty: not checked.', 'azurecost')}) }}
         {{ fields.numberField('backfill_months', p.backfill_months, __('Months of history in a full collection', 'azurecost'), {min: 1, max: 60}) }}
         {{ fields.numberField('refresh_days', p.refresh_days, __('Days re-read by each scheduled collection', 'azurecost'), {min: 1, max: 120}) }}
 

@@ -44,7 +44,7 @@ class ProfileTab extends Profile
         $choices = [READ => __('Read'), UPDATE => __('Update')];
         $profile->displayRightsChoiceMatrix([
             ['rights' => $choices, 'field' => Cost::$rightname,
-                'label' => __('Cost panel (update: budgets and commitments)', 'azurecost')],
+                'label' => __('Cost panel (update: budgets, commitments and asset links)', 'azurecost')],
             ['rights' => $choices, 'field' => Config::RIGHT,
                 'label' => __('Plugin settings and data import', 'azurecost')],
         ], ['canedit' => $canedit, 'title' => Config::title()]);

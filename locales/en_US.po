@@ -18,6 +18,10 @@ msgid "%s months"
 msgstr "%s months"
 
 #: src/Panel.php
+msgid "%s of %s resources have every mandatory tag (%s of %s). %s resource(s) with cost no longer exist or were not collected."
+msgstr "%s of %s resources have every mandatory tag (%s of %s). %s resource(s) with cost no longer exist or were not collected."
+
+#: src/Panel.php
 msgid "%s recommendation(s). Largest individual annual saving: %s. Many are alternatives to each other (1 or 3 years, savings plan or reservation): do not add the amounts up."
 msgstr "%s recommendation(s). Largest individual annual saving: %s. Many are alternatives to each other (1 or 3 years, savings plan or reservation): do not add the amounts up."
 
@@ -88,6 +92,10 @@ msgstr "A commitment may run out before the end of its term"
 #: templates/config.html.twig
 msgid "A secret is stored (encrypted). Leave empty to keep it."
 msgstr "A secret is stored (encrypted). Leave empty to keep it."
+
+#: templates/assettab.html.twig
+msgid "Action"
+msgstr "Action"
 
 #: templates/config.html.twig
 msgid "Active"
@@ -173,6 +181,10 @@ msgstr "Application (client) ID"
 msgid "Ask an administrator of the plugin to set up the Azure connection."
 msgstr "Ask an administrator of the plugin to set up the Azure connection."
 
+#: src/Link.php
+msgid "Asset not found or not allowed."
+msgstr "Asset not found or not allowed."
+
 #: src/Panel.php
 msgid "Attention"
 msgstr "Attention"
@@ -236,6 +248,10 @@ msgstr "Azure cost collection failed"
 #: src/Alert.php
 msgid "Azure cost collection problem: %s"
 msgstr "Azure cost collection problem: %s"
+
+#: templates/assettab.html.twig
+msgid "Azure resources of this asset"
+msgstr "Azure resources of this asset"
 
 #: templates/config.html.twig
 msgid "Azure tenant"
@@ -386,6 +402,10 @@ msgid "Collects Azure cost data (Azure Cost)"
 msgstr "Collects Azure cost data (Azure Cost)"
 
 #: templates/config.html.twig
+msgid "Comma separated tag keys every resource should have. The panel shows which resources lack them. Empty: not checked."
+msgstr "Comma separated tag keys every resource should have. The panel shows which resources lack them. Empty: not checked."
+
+#: templates/config.html.twig
 msgid "Comma separated. Empty uses the first keys found."
 msgstr "Comma separated. Empty uses the first keys found."
 
@@ -465,9 +485,13 @@ msgstr "Cost API rate limit reached; it will be retried on the next collection."
 msgid "Cost by tag"
 msgstr "Cost by tag"
 
+#: templates/assettab.html.twig
+msgid "Cost in the last 12 months"
+msgstr "Cost in the last 12 months"
+
 #: src/ProfileTab.php
-msgid "Cost panel (update: budgets and commitments)"
-msgstr "Cost panel (update: budgets and commitments)"
+msgid "Cost panel (update: budgets, commitments and asset links)"
+msgstr "Cost panel (update: budgets, commitments and asset links)"
 
 #: templates/dashboard.html.twig
 msgid "Cost per day"
@@ -642,6 +666,10 @@ msgid "From"
 msgstr "From"
 
 #: src/Panel.php
+msgid "GLPI asset"
+msgstr "GLPI asset"
+
+#: src/Panel.php
 msgid "GLPI contract"
 msgstr "GLPI contract"
 
@@ -717,6 +745,10 @@ msgstr "Latest collections"
 msgid "Lines in the trend tables"
 msgstr "Lines in the trend tables"
 
+#: templates/assettab.html.twig
+msgid "Link"
+msgstr "Link"
+
 #: templates/contracttab.html.twig
 msgid "Link an Azure commitment to this contract"
 msgstr "Link an Azure commitment to this contract"
@@ -724,6 +756,10 @@ msgstr "Link an Azure commitment to this contract"
 #: templates/contracttab.html.twig
 msgid "Link the existing commitment"
 msgstr "Link the existing commitment"
+
+#: src/Panel.php
+msgid "Link to %s"
+msgstr "Link to %s"
 
 #: templates/config.html.twig
 msgid "Lists and charts"
@@ -736,6 +772,10 @@ msgstr "Load demonstration data"
 #: src/Panel.php
 msgid "Low"
 msgstr "Low"
+
+#: templates/config.html.twig templates/dashboard.html.twig
+msgid "Mandatory tags"
+msgstr "Mandatory tags"
 
 #: templates/config.html.twig
 msgid "Maximum tag keys per subscription"
@@ -756,6 +796,10 @@ msgstr "Menu section"
 #: src/NotificationTargetAlert.php
 msgid "Message"
 msgstr "Message"
+
+#: src/Panel.php
+msgid "Missing tags"
+msgstr "Missing tags"
 
 #: src/Panel.php
 msgid "Month"
@@ -800,6 +844,10 @@ msgstr "New commitment"
 #: templates/contracttab.html.twig
 msgid "No Azure commitment is linked to this contract."
 msgstr "No Azure commitment is linked to this contract."
+
+#: templates/assettab.html.twig
+msgid "No Azure resource linked to this asset."
+msgstr "No Azure resource linked to this asset."
 
 #: src/Panel.php
 msgid "No active alert."
@@ -981,6 +1029,10 @@ msgstr "Remove"
 msgid "Remove demonstration data"
 msgstr "Remove demonstration data"
 
+#: templates/assettab.html.twig
+msgid "Remove the link"
+msgstr "Remove the link"
+
 #: src/Panel.php
 msgid "Remove this commitment?"
 msgstr "Remove this commitment?"
@@ -993,7 +1045,7 @@ msgstr "Remove unused resources (unattached disks or IP addresses)"
 msgid "Resize or shut down underutilized resources"
 msgstr "Resize or shut down underutilized resources"
 
-#: src/Panel.php
+#: src/Panel.php templates/assettab.html.twig
 msgid "Resource"
 msgstr "Resource"
 
@@ -1005,6 +1057,14 @@ msgstr "Resource group"
 msgid "Resource groups in the breakdown"
 msgstr "Resource groups in the breakdown"
 
+#: src/Panel.php
+msgid "Resource tags not collected yet: wait for the next collection."
+msgstr "Resource tags not collected yet: wait for the next collection."
+
+#: templates/assettab.html.twig
+msgid "Resource to link"
+msgstr "Resource to link"
+
 #: templates/dashboard.html.twig
 msgid "Resources and tags"
 msgstr "Resources and tags"
@@ -1012,6 +1072,10 @@ msgstr "Resources and tags"
 #: templates/config.html.twig
 msgid "Resources listed"
 msgstr "Resources listed"
+
+#: src/Panel.php
+msgid "Resources without the tag"
+msgstr "Resources without the tag"
 
 #: templates/config.html.twig
 msgid "Rights can be adjusted on the \"Azure Cost\" tab of any profile."
@@ -1209,6 +1273,10 @@ msgstr "The panel is showing demonstration data"
 msgid "The projection for the month is %1$s, above the monthly target of %2$s. Spent so far: %3$s."
 msgstr "The projection for the month is %1$s, above the monthly target of %2$s. Spent so far: %3$s."
 
+#: src/Panel.php
+msgid "Their cost"
+msgstr "Their cost"
+
 #: ajax/admin.php
 msgid "There is collected data. Confirm that it can be replaced."
 msgstr "There is collected data. Confirm that it can be replaced."
@@ -1245,6 +1313,10 @@ msgstr "To"
 msgid "Top resources"
 msgstr "Top resources"
 
+#: templates/assettab.html.twig
+msgid "Total"
+msgstr "Total"
+
 #: src/Alert.php src/Panel.php
 msgid "Total (all subscriptions)"
 msgstr "Total (all subscriptions)"
@@ -1272,6 +1344,10 @@ msgstr "Unknown commitment."
 #: src/Query.php
 msgid "Unknown contract."
 msgstr "Unknown contract."
+
+#: src/Link.php
+msgid "Unknown resource."
+msgstr "Unknown resource."
 
 #: src/Query.php
 msgid "Unknown subscription."
@@ -1365,6 +1441,10 @@ msgstr "error"
 msgid "http(s):// or a path starting with /. Empty hides the button."
 msgstr "http(s):// or a path starting with /. Empty hides the button."
 
+#: src/Panel.php
+msgid "linked (no access)"
+msgstr "linked (no access)"
+
 #: front/config.form.php
 msgid "listing subscriptions"
 msgstr "listing subscriptions"
@@ -1430,6 +1510,10 @@ msgid "query without error, but no cost in the period"
 msgstr "query without error, but no cost in the period"
 
 #: src/Panel.php
+msgid "resource tags"
+msgstr "resource tags"
+
+#: src/Panel.php
 msgid "resources"
 msgstr "resources"
 
@@ -1448,6 +1532,10 @@ msgstr "start date not set"
 #: src/Panel.php
 msgid "tags"
 msgstr "tags"
+
+#: src/Panel.php
+msgid "unknown"
+msgstr "unknown"
 
 #: src/Panel.php
 msgid "vs previous"

@@ -12,12 +12,14 @@
 
 use Glpi\Plugin\Hooks;
 use GlpiPlugin\Azurecost\Alert;
+use GlpiPlugin\Azurecost\AssetTab;
+use GlpiPlugin\Azurecost\Link;
 use GlpiPlugin\Azurecost\Config;
 use GlpiPlugin\Azurecost\ContractTab;
 use GlpiPlugin\Azurecost\Cost;
 use GlpiPlugin\Azurecost\ProfileTab;
 
-define('PLUGIN_AZURECOST_VERSION', '0.4.3');
+define('PLUGIN_AZURECOST_VERSION', '0.5.0');
 define('PLUGIN_AZURECOST_MIN_GLPI', '12.0.0');
 define('PLUGIN_AZURECOST_MAX_GLPI', '12.0.99');
 
@@ -36,6 +38,7 @@ function plugin_init_azurecost(): void
 
     Plugin::registerClass(ProfileTab::class, ['addtabon' => ['Profile']]);
     Plugin::registerClass(ContractTab::class, ['addtabon' => [Contract::class]]);
+    Plugin::registerClass(AssetTab::class, ['addtabon' => Link::TYPES]);
     Plugin::registerClass(Alert::class, ['notificationtemplates_types' => true]);
 
     if (Session::getLoginUserID()) {

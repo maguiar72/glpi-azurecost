@@ -61,7 +61,7 @@ final class Demo
         $uid = static fn (...$p): string => sha1(implode('|', $p));
         $rnd = static fn (string $seed): float => hexdec(substr(md5($seed), 0, 7)) / 0xFFFFFFF;
 
-        $costs = $resources = $tags = $amortized = [];
+        $costs = $resources = $tags = $amortized = $inventory = [];
         $by_month = [];
         for ($d = $start; $d <= $today; $d = $d->modify('+1 day')) {
             $day = $d->format('Y-m-d');
@@ -87,6 +87,8 @@ final class Demo
                     $slug = strtolower(str_replace(' ', '-', $service));
                     $rid = "{$scope}/resourcegroups/{$groups[0]}/providers/microsoft.demo/" . str_replace('-', '', $slug) . "/demo-{$slug}-01";
                     $resources[] = [$uid($month, $scope, $rid, $currency), $month, $scope, $name, $rid, $service, $groups[0], $currency, $v];
+                    // fictitious tags: every other service lacks the owner
+                    $inventory[$rid] = [$uid($scope, $rid), $scope, $name, $rid, json_encode(strlen($service) % 2 ? ['system' => 'erp'] : ['system' => 'portal', 'owner' => 'demo.user'])];
                     $amortized[] = [$uid($month, $scope, $service, $currency), $month, $scope, $name, $service, $currency, round($v * 0.97, 2)];
                 }
                 foreach (['system' => ['erp' => 0.35, 'portal' => 0.2], 'environment' => ['production' => 0.6]] as $key => $values) {
@@ -107,6 +109,7 @@ final class Demo
             $n = Db::insertMany(Db::COSTS, ['uid', 'day', 'scope', 'subscription', 'service', 'resource_group', 'currency', 'amount'], $costs);
             Db::insertMany(Db::RESOURCES, ['uid', 'month', 'scope', 'subscription', 'resource', 'service', 'resource_group', 'currency', 'amount'], $resources);
             Db::insertMany(Db::TAGS, ['uid', 'month', 'scope', 'subscription', 'tag_key', 'tag_value', 'currency', 'amount'], $tags);
+            Db::insertMany(Db::INVENTORY, ['uid', 'scope', 'subscription', 'resource', 'tags'], array_values($inventory));
             Db::insertMany(Db::AMORTIZED, ['uid', 'month', 'scope', 'subscription', 'service', 'currency', 'amount'], $amortized);
             $now = date('Y-m-d H:i:s');
             foreach (self::SUBSCRIPTIONS as $sid => [$name]) {
@@ -115,7 +118,7 @@ final class Demo
                 Db::insertMany(Db::SCOPE_STATUS, ['scope', 'last_ok', 'row_count'], [[$scope, $now, intdiv(count($costs), 2)]]);
                 Db::insertMany(Db::EXTRA_STATUS, ['scope', 'kind', 'last_ok'], array_map(
                     static fn ($k) => [$scope, $k, $now],
-                    ['resources', 'tags', 'amortized', 'advisor']
+                    ['resources', 'tags', 'amortized', 'advisor', 'inventory']
                 ));
                 Db::insertMany(Db::RECOMMENDATIONS, ['uid', 'recommendation', 'scope', 'subscription', 'type', 'sku', 'impact', 'problem',
                     'resource', 'term', 'quantity', 'annual_savings', 'monthly_savings', 'currency'], [[

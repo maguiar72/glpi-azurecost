@@ -43,6 +43,7 @@ final class Config
             'scopes'            => '',     // comma separated; empty = every enabled subscription visible to the application
             'tags'              => '',     // comma separated tag keys; empty = the first ones found
             'max_tag_keys'      => 6,
+            'mandatory_tags'    => '',     // comma separated tag keys every resource should have; empty = not checked
             'backfill_months'   => 12,
             'refresh_days'      => 35,
             'collect_enabled'   => 1,      // 0 = paused: nothing is collected until it is resumed

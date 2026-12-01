@@ -158,7 +158,7 @@
       var r = b.insertRow(), c = h('td'); c.appendChild(h('span', 'azc-badge ' + i.status, t('st_' + i.status)));
       r.appendChild(td(i.subscription)); r.appendChild(c); r.appendChild(td(dateTxt(i.last_day))); r.appendChild(td(i.last_ok || '—'));
       var note = h('td'); note.appendChild(document.createTextNode(i.reason || (i.status === 'empty' ? t('empty_note') : '')));
-      ['resources', 'tags', 'amortized', 'advisor'].forEach(function (k) {
+      ['resources', 'tags', 'amortized', 'advisor', 'inventory'].forEach(function (k) {
         var e = (i.extras || {})[k];
         if (e) note.appendChild(h('div', 'azc-extra' + (e.error ? ' failed' : ''), t('ex_' + k) + ': ' + (e.error || t('cs_ok'))));
       });
@@ -311,6 +311,30 @@
     });
   }
 
+  function assetCell(i) {
+    var c = h('td');
+    if (i.asset) {
+      if (i.asset.url) { var a = h('a', '', i.asset.name); a.href = i.asset.url; c.appendChild(a); }
+      else c.textContent = t('asset_hidden');
+    } else if (i.suggestion && B.canEdit) {
+      var b = h('button', 'btn btn-sm btn-outline-secondary', t('asset_link', i.suggestion.name)); b.type = 'button';
+      b.addEventListener('click', function () { b.disabled = true; post({ action: 'link', resource: i.id, itemtype: i.suggestion.itemtype, items_id: i.suggestion.items_id }); });
+      c.appendChild(b);
+    } else c.textContent = '—';
+    return c;
+  }
+
+  function paintCompliance(c) {
+    $('compliance').hidden = !c;
+    if (!c) return;
+    var target = $('t-compliance'); target.textContent = '';
+    if (!c.inventory) { $('tc-summary').textContent = t('tc_none'); return; }
+    $('tc-summary').textContent = t('tc_summary', c.ok, c.checked, money(c.ok_v), money(c.checked_v), c.unknown);
+    var tb = table([t('tag'), t('tc_resources'), t('tc_cost')], [1, 2]), body = tb.tBodies[0];
+    c.tags.forEach(function (g) { var x = body.insertRow(); x.appendChild(td(g.key)); x.appendChild(td(String(g.n), 'azc-num')); x.appendChild(td(money(g.v), 'azc-num')); });
+    target.appendChild(tb);
+  }
+
   function vResources() {
     var p = period(), pr = Object.assign({ search: $('search').value }, p), pt = Object.assign({ key: $('tag').value }, p);
     return Promise.all([get('resources', pr), get('tags', pt)]).then(function (r) {
@@ -320,12 +344,17 @@
       if (d.no_data) empty(target, t('rec_none_yet'));
       else if (!d.items.length) empty(target, t('rec_none'));
       else {
-        var tb = table([t('resource'), t('type'), t('group'), t('subscription'), t('cost')], [4]), b = tb.tBodies[0];
+        var checked = !!(d.compliance && d.compliance.inventory);
+        var heads = [t('resource'), t('type'), t('group'), t('subscription'), t('cost'), t('asset')].concat(checked ? [t('missing')] : []);
+        var tb = table(heads, [4]), b = tb.tBodies[0];
         d.items.forEach(function (i) {
           var x = b.insertRow(), n = td(i.name); n.title = i.id; x.appendChild(n); x.appendChild(td(i.type)); x.appendChild(td(i.group)); x.appendChild(td(i.subscription)); x.appendChild(td(money(i.v), 'azc-num'));
+          x.appendChild(assetCell(i));
+          if (checked) x.appendChild(td(i.missing === null ? t('missing_unknown') : (i.missing.join(', ') || '—')));
         });
         target.textContent = ''; target.appendChild(tb);
       }
+      paintCompliance(d.compliance);
       var tg = $('t-tags'); tg.textContent = '';
       if (!g.keys.length) tg.appendChild(h('p', 'azc-empty', t('tag_none')));
       else {

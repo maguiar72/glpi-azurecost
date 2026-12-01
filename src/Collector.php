@@ -366,6 +366,7 @@ final class Collector
             }
             $steps[] = [$scope, 'tags', $fmt($from_extra), $fmt($today)];
             $steps[] = [$scope, 'advisor', '', ''];
+            $steps[] = [$scope, 'inventory', '', ''];
         }
         return ['id' => $id, 'full' => $full, 'steps' => $steps, 'pos' => 0, 'rows' => 0,
             'errors' => [], 'failed' => [], 'kind_errors' => [], 'scope_rows' => []];
@@ -448,6 +449,7 @@ final class Collector
             'amortized' => $this->stepAmortized($scope, $from, $to),
             'tags' => $this->stepTags($scope, $from, $to),
             'advisor' => $this->stepAdvisor($scope),
+            'inventory' => $this->stepInventory($scope),
             default => throw new RuntimeException("unknown step {$kind}"),
         };
         if ($kind === 'costs') {
@@ -584,6 +586,29 @@ final class Collector
             Db::exec('DELETE FROM `' . Db::RECOMMENDATIONS . '` WHERE `scope` = ?', [$scope]);
             return Db::insertMany(Db::RECOMMENDATIONS, ['uid', 'recommendation', 'scope', 'subscription', 'type', 'sku', 'impact', 'problem',
                 'resource', 'term', 'quantity', 'annual_savings', 'monthly_savings', 'currency'], array_values($rows));
+        });
+    }
+
+    /** Resources that exist now, with their tags (not inherited from the resource group). Reader role is enough. */
+    private function stepInventory(string $scope): int
+    {
+        $name = $this->subscriptionName($scope);
+        $rows = [];
+        $url = self::ARM . $scope . '/resources?api-version=2021-04-01';
+        while ($url) {
+            $page = $this->arm($url);
+            foreach ($page['value'] ?? [] as $r) {
+                $id = mb_strtolower((string) ($r['id'] ?? ''));
+                if ($id !== '') {
+                    $uid = self::uid($scope, $id);
+                    $rows[$uid] = [$uid, $scope, $name, $id, json_encode((object) ($r['tags'] ?? []), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
+                }
+            }
+            $url = $page['nextLink'] ?? null;
+        }
+        return Db::atomic(static function () use ($scope, $rows): int {
+            Db::exec('DELETE FROM `' . Db::INVENTORY . '` WHERE `scope` = ?', [$scope]);
+            return Db::insertMany(Db::INVENTORY, ['uid', 'scope', 'subscription', 'resource', 'tags'], array_values($rows));
         });
     }
 

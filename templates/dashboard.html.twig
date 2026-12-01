@@ -86,6 +86,8 @@
       <p class="azc-hint" id="azc-rec-period"></p>
       <form id="azc-search-form" class="azc-inline azc-search"><input type="search" class="form-control form-control-sm" id="azc-search" placeholder="{{ __('Filter by resource name, type or group', 'azurecost') }}" aria-label="{{ __('Filter resources', 'azurecost') }}"><button type="submit" class="btn btn-sm btn-primary">{{ __('Filter', 'azurecost') }}</button></form>
       <div id="azc-t-resources"></div></section>
+    <section class="card azc-card" id="azc-compliance" hidden><h3>{{ __('Mandatory tags', 'azurecost') }}</h3>
+      <p class="azc-hint" id="azc-tc-summary"></p><div id="azc-t-compliance"></div></section>
     <section class="card azc-card"><h3>{{ __('Cost by tag', 'azurecost') }}</h3>
       <p class="azc-hint">{{ __('How much of the cost is identified by a tag (the basis to split cost by system, unit or project). Untagged cost does not appear in the amounts.', 'azurecost') }}</p>
       <div id="azc-t-tags"></div>

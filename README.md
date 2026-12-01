@@ -5,12 +5,13 @@ Dashboard of Microsoft Azure spending inside GLPI, built on Azure Cost Managemen
 - cost per day and per month, by service, subscription and resource group;
 - month-over-month variation, trends and year-over-year comparison;
 - top resources and cost by tag;
+- link between Azure resources and GLPI assets, and a check of mandatory tags per resource;
 - monthly budgets per subscription, with projection;
 - prepaid commitments (for example Azure Prepayment credits): balance, burn rate and estimated exhaustion date;
 - Azure Advisor cost recommendations and actual × amortized cost;
 - coverage of the data collection, and CSV export.
 
-Status: **0.4.3 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
+Status: **0.5.0 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
 also come from an import or from the demonstration data set (see the console commands).
 
 ## Screenshots
@@ -103,6 +104,19 @@ not stop the others, and the *Collection* tab shows what happened to each one.
   "Azure Cost alert", e-mail template with `##azurecost.*##` tags). It is notified once, and again every
   *N* days while it persists (setting); it is closed when the situation ends. Default recipients: the GLPI
   administrator and the plugin administrator profile. Notifications must be enabled in GLPI.
+
+## Assets and mandatory tags
+
+- **Assets**: computers, appliances, network equipment and database instances get an *Azure Cost* tab,
+  where resources are linked or unlinked and their cost of the last 12 months is shown. In the panel, the
+  top resources list shows the linked asset, or a one-click suggestion when exactly one asset has the same
+  name as the resource. Linking requires the right to update the panel and the asset. A resource has one
+  asset; an asset can have many resources. The tab shows costs to anyone with the panel right: costs are
+  not separated by GLPI entity.
+- **Mandatory tags**: with tag keys listed in the settings, *Resources and tags* shows how many resources
+  (and how much cost) have all of them, and which keys each listed resource lacks. Keys are not case
+  sensitive, an empty value counts as missing, and tags of the resource group are not inherited. The tags
+  are read from the resources that exist now (the *Reader* role is enough).
 
 ## Settings
 

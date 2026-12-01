@@ -2,6 +2,8 @@
 
 namespace GlpiPlugin\Azurecost\Console;
 
+use GlpiPlugin\Azurecost\AssetTab;
+use GlpiPlugin\Azurecost\Link;
 use Glpi\Application\View\TemplateRenderer;
 use Glpi\Console\AbstractCommand;
 use GlpiPlugin\Azurecost\Config;
@@ -70,6 +72,9 @@ class SelfTestCommand extends AbstractCommand
                     ['subscriptionId' => 'bbbb', 'displayName' => 'Fake B', 'state' => 'Enabled'],
                     ['subscriptionId' => 'cccc', 'displayName' => 'Fake disabled', 'state' => 'Disabled'],
                 ]]);
+            }
+            if (str_contains($url, '/resources?')) {
+                return $json(['value' => [['id' => '/subscriptions/x/resourceGroups/RG-One/providers/Microsoft.Compute/virtualMachines/VM-01', 'tags' => ['System' => 'erp']]]]);
             }
             if (str_contains($url, '/tagNames')) {
                 return $json(['value' => [['tagName' => 'system'], ['tagName' => 'ignored']]]);
@@ -233,7 +238,7 @@ class SelfTestCommand extends AbstractCommand
             }
             $r = $collector()->run(600, 1);
             $p = Collector::progress();
-            return ($r['status'] === 'running' && $p && $p['full'] && $p['done'] === 1 && $p['total'] === 2 * (3 + 1 + 1 + 1 + 1)) ? true : 'unexpected queue: ' . json_encode([$r, $p]);
+            return ($r['status'] === 'running' && $p && $p['full'] && $p['done'] === 1 && $p['total'] === 2 * (3 + 1 + 1 + 1 + 1 + 1)) ? true : 'unexpected queue: ' . json_encode([$r, $p]);
         });
         $this->check('collector: resumes until the end', function () use ($collector) {
             for ($i = 0; $i < 50 && Collector::state() !== null; $i++) {
@@ -260,9 +265,14 @@ class SelfTestCommand extends AbstractCommand
                 && $count(Db::RECOMMENDATIONS) === 2 && $count(Db::SUBSCRIPTIONS) === 3)
                 ?: json_encode([$count(Db::RESOURCES), $rg, $count(Db::AMORTIZED), $tags, $count(Db::RECOMMENDATIONS), $count(Db::SUBSCRIPTIONS)]);
         });
+        $this->check('collector: resource tags (inventory)', static function () use ($count) {
+            $row = Db::row('SELECT `resource`, `tags` FROM `' . Db::INVENTORY . '` LIMIT 1');
+            return ($count(Db::INVENTORY) === 2 && str_ends_with((string) $row['resource'], '/virtualmachines/vm-01') && str_contains((string) $row['tags'], 'erp'))
+                ?: json_encode([$count(Db::INVENTORY), $row]);
+        });
         $this->check('collector: coverage shows everything collected', static function () {
             $cov = array_column(Query::coverage([])['coverage'], null, 'subscription');
-            return ($cov['Fake A']['status'] === 'ok' && count((array) $cov['Fake A']['extras']) === 4 && $cov['Fake disabled']['status'] === 'waiting')
+            return ($cov['Fake A']['status'] === 'ok' && count((array) $cov['Fake A']['extras']) === 5 && $cov['Fake disabled']['status'] === 'waiting')
                 ?: json_encode($cov);
         });
         $this->check('collector: idle until requested; incremental run does not duplicate', function () use ($collector, $count) {
@@ -431,6 +441,47 @@ class SelfTestCommand extends AbstractCommand
                 $none = Query::resources($q + ['search' => '100%_nothing']);
                 return ($all['resources'] === 20 && $some['resources'] === 2 && $none['resources'] === 0)
                     ?: "{$all['resources']} / {$some['resources']} / {$none['resources']}";
+            });
+            $this->check('mandatory tags: missing ones counted, keys not case sensitive', static function () use ($q) {
+                \Config::setConfigurationValues(Config::CONTEXT, ['mandatory_tags' => 'System, Owner']);
+                $c = Query::resources($q)['compliance'];
+                \Config::setConfigurationValues(Config::CONTEXT, ['mandatory_tags' => '']);
+                [$system, $owner] = $c['tags'];
+                return ($c['checked'] === 20 && $c['unknown'] === 0 && $system['n'] === 0 && $owner['n'] > 0 && $c['ok'] === 20 - $owner['n'] && Query::resources($q)['compliance'] === null)
+                    ?: json_encode($c);
+            });
+            $this->check('asset link: suggestion by name, link, tab, unlink and refusals', static function () use ($q) {
+                global $DB;
+                $resource = Query::resources($q)['items'][0];
+                $DB->insert('glpi_computers', ['name' => strtoupper($resource['name']), 'entities_id' => 0]);
+                $id = (int) $DB->insertId();
+                $session = $_SESSION;
+                $_SESSION['glpiactiveentities'] = [0];
+                $_SESSION['glpiactiveentities_string'] = "'0'";
+                $_SESSION['glpiactive_entity'] = 0;
+                $_SESSION['glpiactiveprofile'] = ['computer' => READ | UPDATE, Cost::$rightname => READ | UPDATE, 'interface' => 'central'];
+                $_SESSION['glpiID'] = 2;
+                try {
+                    $suggested = Link::suggestions([$resource['name']])[mb_strtolower($resource['name'])]['items_id'] ?? null;
+                    Link::set($resource['id'], \Computer::class, $id);
+                    $linked = Link::map()[$resource['id']] ?? null;
+                    $computer = new \Computer();
+                    $computer->getFromDB($id);
+                    $html = AssetTab::render($computer);
+                    $refused = 0;
+                    foreach ([[$resource['id'], \User::class, 2], ['/not/a/resource', \Computer::class, $id]] as [$r, $type, $items_id]) {
+                        try {
+                            Link::set($r, $type, $items_id);
+                        } catch (\InvalidArgumentException) {
+                            $refused++;
+                        }
+                    }
+                    Link::remove($resource['id']);
+                    return ($suggested === $id && $linked && str_contains($html, 'name="unlink"') && str_contains($html, htmlescape($resource['name'])) && $refused === 2 && !isset(Link::map()[$resource['id']]))
+                        ?: json_encode([$suggested, $id, $linked, $refused]);
+                } finally {
+                    $_SESSION = $session;
+                }
             });
             $this->check('tags', static function () use ($q) {
                 $t = Query::tags($q + ['key' => 'system']);

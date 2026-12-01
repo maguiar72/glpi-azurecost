@@ -458,26 +458,92 @@ final class Query
         $total = Db::row("SELECT COALESCE(SUM(`amount`),0) v, COUNT(DISTINCT `resource`, `scope`) n FROM {$t} WHERE {$where}", $params);
         $limit = Config::int('top_resources');
         $items = [];
+        $mandatory = self::mandatoryTags();
+        $inventory = [];
+        foreach ($mandatory ? Db::rows('SELECT `resource`, `tags` FROM `' . Db::INVENTORY . '`') : [] as $i) {
+            $inventory[$i['resource']] = (array) json_decode((string) $i['tags'], true);
+        }
+        $links = Link::map();
+        $compliance = ['checked' => 0, 'checked_v' => 0.0, 'ok' => 0, 'ok_v' => 0.0, 'unknown' => 0, 'inventory' => count($inventory),
+            'tags' => array_fill_keys($mandatory, ['n' => 0, 'v' => 0.0])];
         foreach (Db::rows(
             "SELECT `resource`, MAX(`service`) service, MAX(`resource_group`) grp, MAX(`subscription`) subscription, SUM(`amount`) v
-             FROM {$t} WHERE {$where} GROUP BY `resource`, `scope` ORDER BY v DESC LIMIT {$limit}",
+             FROM {$t} WHERE {$where} GROUP BY `resource`, `scope` ORDER BY v DESC",
             $params
         ) as $r) {
+            // every resource counts for the mandatory tags; only the first ones are listed
+            $missing = self::missingTags($mandatory, $inventory[$r['resource']] ?? null);
+            if ($mandatory && str_starts_with($r['resource'], '/')) {
+                if ($missing === null) {
+                    $compliance['unknown']++;
+                } else {
+                    $compliance['checked']++;
+                    $compliance['checked_v'] += (float) $r['v'];
+                    if (!$missing) {
+                        $compliance['ok']++;
+                        $compliance['ok_v'] += (float) $r['v'];
+                    }
+                    foreach ($missing as $tag) {
+                        $compliance['tags'][$tag]['n']++;
+                        $compliance['tags'][$tag]['v'] += (float) $r['v'];
+                    }
+                }
+            }
+            if (count($items) >= $limit) {
+                continue;
+            }
             $type = '-';
             $parts = explode('/providers/', $r['resource'], 2);
             if (isset($parts[1])) {
                 $p = explode('/', $parts[1]);
                 $type = isset($p[1]) ? $p[0] . '/' . $p[1] : $p[0];
             }
-            $name = substr($r['resource'], (int) strrpos($r['resource'], '/') + (str_contains($r['resource'], '/') ? 1 : 0));
+            $name = Link::shortName($r['resource']);
             $items[] = ['name' => $name, 'id' => $r['resource'], 'type' => $type, 'service' => $r['service'],
-                'group' => $r['grp'], 'subscription' => $r['subscription'], 'v' => self::f($r['v'])];
+                'group' => $r['grp'], 'subscription' => $r['subscription'], 'v' => self::f($r['v']),
+                'missing' => $missing, 'asset' => $links[$r['resource']] ?? null, 'suggestion' => null];
         }
+        $suggestions = Cost::canUpdate() ? Link::suggestions(array_column(array_filter($items, static fn ($i) => $i['asset'] === null), 'name')) : [];
+        foreach ($items as &$item) {
+            if ($item['asset'] === null && str_starts_with($item['id'], '/')) {
+                $item['suggestion'] = $suggestions[mb_strtolower($item['name'])] ?? null;
+            }
+        }
+        unset($item);
+        foreach (['checked_v', 'ok_v'] as $k) {
+            $compliance[$k] = self::f($compliance[$k]);
+        }
+        $compliance['tags'] = array_map(static fn ($tag) => ['key' => $tag, 'n' => $compliance['tags'][$tag]['n'], 'v' => self::f($compliance['tags'][$tag]['v'])], $mandatory);
         return [
             'currency' => $currency, 'month_from' => $m0, 'month_to' => $m1,
             'total' => self::f($total['v']), 'resources' => (int) $total['n'], 'limit' => $limit, 'items' => $items,
+            'compliance' => $mandatory ? $compliance : null,
             'no_data' => (int) Db::value("SELECT COUNT(*) FROM {$t}") === 0,
         ];
+    }
+
+    /** @return list<string> tag keys every resource should have */
+    private static function mandatoryTags(): array
+    {
+        return array_values(array_unique(array_filter(array_map('trim', explode(',', (string) Config::get('mandatory_tags'))))));
+    }
+
+    /**
+     * Mandatory tags a resource lacks (an empty value counts as missing). Azure tag keys are not case sensitive.
+     * Null when the resource is not in the inventory (deleted, or not collected yet).
+     */
+    private static function missingTags(array $mandatory, ?array $tags): ?array
+    {
+        if ($tags === null) {
+            return null;
+        }
+        $have = [];
+        foreach ($tags as $key => $value) {
+            if (trim((string) $value) !== '') {
+                $have[mb_strtolower(trim((string) $key))] = true;
+            }
+        }
+        return array_values(array_filter($mandatory, static fn ($tag) => !isset($have[mb_strtolower($tag)])));
     }
 
     public static function tags(array $q): array

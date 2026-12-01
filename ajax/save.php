@@ -3,6 +3,7 @@
 use GlpiPlugin\Azurecost\Collector;
 use GlpiPlugin\Azurecost\Config;
 use GlpiPlugin\Azurecost\Cost;
+use GlpiPlugin\Azurecost\Link;
 use GlpiPlugin\Azurecost\Query;
 
 Session::checkRight(Cost::$rightname, UPDATE);
@@ -37,6 +38,9 @@ try {
                 ((string) ($body['start'] ?? '')) ?: null,
                 ((string) ($body['end'] ?? '')) ?: null
             );
+            break;
+        case 'link':
+            Link::set((string) ($body['resource'] ?? ''), (string) ($body['itemtype'] ?? ''), (int) ($body['items_id'] ?? 0));
             break;
         case 'collect':
             Session::checkRight(Config::RIGHT, UPDATE);

@@ -18,6 +18,10 @@ msgid "%s months"
 msgstr "%s meses"
 
 #: src/Panel.php
+msgid "%s of %s resources have every mandatory tag (%s of %s). %s resource(s) with cost no longer exist or were not collected."
+msgstr "%s de %s recursos têm todas as tags obrigatórias (%s de %s). %s recurso(s) com custo não existem mais ou não foram coletados."
+
+#: src/Panel.php
 msgid "%s recommendation(s). Largest individual annual saving: %s. Many are alternatives to each other (1 or 3 years, savings plan or reservation): do not add the amounts up."
 msgstr "%s recomendação(ões). Maior economia anual individual: %s. Muitas são alternativas entre si (1 ano ou 3 anos, plano de economia ou reserva): não some os valores."
 
@@ -88,6 +92,10 @@ msgstr "Um contrato de créditos pode acabar antes do fim da vigência"
 #: templates/config.html.twig
 msgid "A secret is stored (encrypted). Leave empty to keep it."
 msgstr "Há um segredo gravado (cifrado). Deixe vazio para mantê-lo."
+
+#: templates/assettab.html.twig
+msgid "Action"
+msgstr "Ação"
 
 #: templates/config.html.twig
 msgid "Active"
@@ -173,6 +181,10 @@ msgstr "ID do aplicativo (cliente)"
 msgid "Ask an administrator of the plugin to set up the Azure connection."
 msgstr "Peça a um administrador do plugin que configure a conexão com o Azure."
 
+#: src/Link.php
+msgid "Asset not found or not allowed."
+msgstr "Ativo não encontrado ou sem permissão."
+
 #: src/Panel.php
 msgid "Attention"
 msgstr "Atenção"
@@ -236,6 +248,10 @@ msgstr "Falha na coleta de custos do Azure"
 #: src/Alert.php
 msgid "Azure cost collection problem: %s"
 msgstr "Problema na coleta de custos do Azure: %s"
+
+#: templates/assettab.html.twig
+msgid "Azure resources of this asset"
+msgstr "Recursos do Azure deste ativo"
 
 #: templates/config.html.twig
 msgid "Azure tenant"
@@ -386,6 +402,10 @@ msgid "Collects Azure cost data (Azure Cost)"
 msgstr "Coleta os dados de custo do Azure (Consumo Azure)"
 
 #: templates/config.html.twig
+msgid "Comma separated tag keys every resource should have. The panel shows which resources lack them. Empty: not checked."
+msgstr "Chaves de tag, separadas por vírgula, que todo recurso deveria ter. O painel mostra quais recursos não as têm. Vazio: não verifica."
+
+#: templates/config.html.twig
 msgid "Comma separated. Empty uses the first keys found."
 msgstr "Separadas por vírgula. Vazio usa as primeiras chaves encontradas."
 
@@ -465,9 +485,13 @@ msgstr "Limite de requisições da API de custos atingido; será repetido na pr�
 msgid "Cost by tag"
 msgstr "Custo por tag"
 
+#: templates/assettab.html.twig
+msgid "Cost in the last 12 months"
+msgstr "Custo nos últimos 12 meses"
+
 #: src/ProfileTab.php
-msgid "Cost panel (update: budgets and commitments)"
-msgstr "Painel de custos (atualizar: orçamentos e contratos de créditos)"
+msgid "Cost panel (update: budgets, commitments and asset links)"
+msgstr "Painel de custos (atualizar: orçamentos, contratos de créditos e vínculos com ativos)"
 
 #: templates/dashboard.html.twig
 msgid "Cost per day"
@@ -642,6 +666,10 @@ msgid "From"
 msgstr "De"
 
 #: src/Panel.php
+msgid "GLPI asset"
+msgstr "Ativo no GLPI"
+
+#: src/Panel.php
 msgid "GLPI contract"
 msgstr "Contrato no GLPI"
 
@@ -717,6 +745,10 @@ msgstr "Últimas coletas"
 msgid "Lines in the trend tables"
 msgstr "Linhas nas tabelas de tendência"
 
+#: templates/assettab.html.twig
+msgid "Link"
+msgstr "Vincular"
+
 #: templates/contracttab.html.twig
 msgid "Link an Azure commitment to this contract"
 msgstr "Vincular um contrato de créditos do Azure a este contrato"
@@ -724,6 +756,10 @@ msgstr "Vincular um contrato de créditos do Azure a este contrato"
 #: templates/contracttab.html.twig
 msgid "Link the existing commitment"
 msgstr "Vincular o contrato de créditos existente"
+
+#: src/Panel.php
+msgid "Link to %s"
+msgstr "Vincular a %s"
 
 #: templates/config.html.twig
 msgid "Lists and charts"
@@ -736,6 +772,10 @@ msgstr "Carregar dados de demonstração"
 #: src/Panel.php
 msgid "Low"
 msgstr "Baixo"
+
+#: templates/config.html.twig templates/dashboard.html.twig
+msgid "Mandatory tags"
+msgstr "Tags obrigatórias"
 
 #: templates/config.html.twig
 msgid "Maximum tag keys per subscription"
@@ -756,6 +796,10 @@ msgstr "Seção do menu"
 #: src/NotificationTargetAlert.php
 msgid "Message"
 msgstr "Mensagem"
+
+#: src/Panel.php
+msgid "Missing tags"
+msgstr "Tags ausentes"
 
 #: src/Panel.php
 msgid "Month"
@@ -800,6 +844,10 @@ msgstr "Novo contrato de créditos"
 #: templates/contracttab.html.twig
 msgid "No Azure commitment is linked to this contract."
 msgstr "Nenhum contrato de créditos do Azure está vinculado a este contrato."
+
+#: templates/assettab.html.twig
+msgid "No Azure resource linked to this asset."
+msgstr "Nenhum recurso do Azure vinculado a este ativo."
 
 #: src/Panel.php
 msgid "No active alert."
@@ -981,6 +1029,10 @@ msgstr "Remover"
 msgid "Remove demonstration data"
 msgstr "Remover dados de demonstração"
 
+#: templates/assettab.html.twig
+msgid "Remove the link"
+msgstr "Desvincular"
+
 #: src/Panel.php
 msgid "Remove this commitment?"
 msgstr "Remover este contrato de créditos?"
@@ -993,7 +1045,7 @@ msgstr "Remova recursos sem uso (discos ou IPs desanexados)"
 msgid "Resize or shut down underutilized resources"
 msgstr "Redimensione ou desligue recursos subutilizados"
 
-#: src/Panel.php
+#: src/Panel.php templates/assettab.html.twig
 msgid "Resource"
 msgstr "Recurso"
 
@@ -1005,6 +1057,14 @@ msgstr "Grupo de recursos"
 msgid "Resource groups in the breakdown"
 msgstr "Grupos de recursos no detalhamento"
 
+#: src/Panel.php
+msgid "Resource tags not collected yet: wait for the next collection."
+msgstr "As tags por recurso ainda não foram coletadas: aguarde a próxima coleta."
+
+#: templates/assettab.html.twig
+msgid "Resource to link"
+msgstr "Recurso a vincular"
+
 #: templates/dashboard.html.twig
 msgid "Resources and tags"
 msgstr "Recursos e tags"
@@ -1012,6 +1072,10 @@ msgstr "Recursos e tags"
 #: templates/config.html.twig
 msgid "Resources listed"
 msgstr "Recursos listados"
+
+#: src/Panel.php
+msgid "Resources without the tag"
+msgstr "Recursos sem a tag"
 
 #: templates/config.html.twig
 msgid "Rights can be adjusted on the \"Azure Cost\" tab of any profile."
@@ -1209,6 +1273,10 @@ msgstr "O painel está mostrando dados de demonstração"
 msgid "The projection for the month is %1$s, above the monthly target of %2$s. Spent so far: %3$s."
 msgstr "A projeção para o mês é %1$s, acima da meta mensal de %2$s. Gasto até agora: %3$s."
 
+#: src/Panel.php
+msgid "Their cost"
+msgstr "Custo deles"
+
 #: ajax/admin.php
 msgid "There is collected data. Confirm that it can be replaced."
 msgstr "Há dados coletados. Confirme que podem ser substituídos."
@@ -1245,6 +1313,10 @@ msgstr "Até"
 msgid "Top resources"
 msgstr "Maiores recursos"
 
+#: templates/assettab.html.twig
+msgid "Total"
+msgstr "Total"
+
 #: src/Alert.php src/Panel.php
 msgid "Total (all subscriptions)"
 msgstr "Total (todas as assinaturas)"
@@ -1272,6 +1344,10 @@ msgstr "Contrato de créditos desconhecido."
 #: src/Query.php
 msgid "Unknown contract."
 msgstr "Contrato desconhecido."
+
+#: src/Link.php
+msgid "Unknown resource."
+msgstr "Recurso desconhecido."
 
 #: src/Query.php
 msgid "Unknown subscription."
@@ -1365,6 +1441,10 @@ msgstr "erro"
 msgid "http(s):// or a path starting with /. Empty hides the button."
 msgstr "http(s):// ou um caminho começando com /. Vazio esconde o botão."
 
+#: src/Panel.php
+msgid "linked (no access)"
+msgstr "vinculado (sem acesso)"
+
 #: front/config.form.php
 msgid "listing subscriptions"
 msgstr "listagem das assinaturas"
@@ -1430,6 +1510,10 @@ msgid "query without error, but no cost in the period"
 msgstr "consulta sem erro, mas sem custos no período"
 
 #: src/Panel.php
+msgid "resource tags"
+msgstr "tags por recurso"
+
+#: src/Panel.php
 msgid "resources"
 msgstr "recursos"
 
@@ -1448,6 +1532,10 @@ msgstr "início não informado"
 #: src/Panel.php
 msgid "tags"
 msgstr "tags"
+
+#: src/Panel.php
+msgid "unknown"
+msgstr "desconhecido"
 
 #: src/Panel.php
 msgid "vs previous"

@@ -24,13 +24,15 @@ final class Db
     public const BUDGETS = self::P . 'budgets';
     public const COMMITMENTS = self::P . 'commitments';
     public const ALERTS = self::P . 'alerts';
+    public const INVENTORY = self::P . 'inventories';
+    public const LINKS = self::P . 'links';
 
     /** Tables filled by the collector (replaced as a whole by an import). */
     public const COLLECTED = [
         self::COSTS, self::RESOURCES, self::TAGS, self::AMORTIZED, self::RECOMMENDATIONS,
-        self::COLLECTIONS, self::SUBSCRIPTIONS, self::SCOPE_STATUS, self::EXTRA_STATUS,
+        self::COLLECTIONS, self::SUBSCRIPTIONS, self::SCOPE_STATUS, self::EXTRA_STATUS, self::INVENTORY,
     ];
-    public const ALL = [...self::COLLECTED, self::BUDGETS, self::COMMITMENTS, self::ALERTS];
+    public const ALL = [...self::COLLECTED, self::BUDGETS, self::COMMITMENTS, self::ALERTS, self::LINKS];
 
     public static function bind(string $sql, array $params): string
     {
