@@ -16,7 +16,7 @@ final class Http
         global $CFG_GLPI;
 
         if (self::$client === null) {
-            $options = ['http_errors' => false, 'timeout' => 120, 'connect_timeout' => 20];
+            $options = ['http_errors' => false, 'timeout' => 120, 'connect_timeout' => 20, 'allow_redirects' => false];
             if (!empty($CFG_GLPI['proxy_name'])) {
                 $auth = '';
                 if (!empty($CFG_GLPI['proxy_user'])) {

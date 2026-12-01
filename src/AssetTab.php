@@ -8,10 +8,8 @@ use Glpi\Application\View\TemplateRenderer;
 use NumberFormatter;
 
 /** "Azure Cost" tab on computers, appliances, network equipment and database instances. */
-class AssetTab extends CommonGLPI
+class AssetTab extends Compat\GlpiItem
 {
-    public static string $rightname = 'plugin_azurecost_cost';
-
     private static function applies(CommonGLPI $item): bool
     {
         return $item instanceof CommonDBTM && in_array($item::class, Link::TYPES, true) && $item->getID() > 0 && Cost::canView();

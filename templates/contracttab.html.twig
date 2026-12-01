@@ -18,7 +18,7 @@
           <div class="azc-line"><span>{{ c.slack_at_end >= 0 ? __('Estimated surplus at the end of the term', 'azurecost') : __('Estimated shortfall at the end of the term', 'azurecost') }}</span><strong>{{ c.slack_txt }}</strong></div>
         {% endif %}
       </div>
-      <p class="azc-item-text">{{ __('Consumption = actual cost of all collected subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice.', 'azurecost') }}</p>
+      <p class="azc-item-text">{{ __('Consumption = actual cost of all Azure subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice.', 'azurecost') }}</p>
       <div class="azc-inline">
         <a class="btn btn-sm btn-outline-secondary" href="{{ panel_url }}"><i class="ti ti-cloud-dollar"></i> {{ __('Open the panel', 'azurecost') }}</a>
         {% if can_edit %}

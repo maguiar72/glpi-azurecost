@@ -8,10 +8,8 @@ use Glpi\Application\View\TemplateRenderer;
 use NumberFormatter;
 
 /** "Azure Cost" tab on the GLPI Contract: commitments linked to the contract and their balance. */
-class ContractTab extends CommonGLPI
+class ContractTab extends Compat\GlpiItem
 {
-    public static string $rightname = 'plugin_azurecost_cost';
-
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
         if (!$item instanceof Contract || !$item->getID() || !Cost::canView()) {

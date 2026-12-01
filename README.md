@@ -12,7 +12,7 @@ Dashboard of Microsoft Azure spending inside GLPI, built on Azure Cost Managemen
 - costs of other clouds (AWS, Google Cloud, …) imported from FOCUS files, with provider and currency filters;
 - coverage of the data collection, and CSV export.
 
-Status: **0.6.0 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
+Status: **0.6.1 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
 also come from an import or from the demonstration data set (see the console commands).
 
 ## Screenshots
@@ -49,7 +49,7 @@ The seven views of the panel, with the demonstration data set (all names and amo
 
 ## Requirements
 
-GLPI 12.0 (tested on 12.0.2), PHP 8.2+. The import of a legacy database needs the PHP `sqlite3` extension
+GLPI 11.0 or 12.0 (tested on 11.0.12 and 12.0.2), PHP 8.2+. The import of a legacy database needs the PHP `sqlite3` extension
 (present in the official GLPI image).
 
 ## Install

@@ -489,13 +489,9 @@ msgstr "Consumido"
 msgid "Consumed %1$s of %2$s. The balance is exhausted."
 msgstr "Consumido %1$s de %2$s. O saldo está esgotado."
 
-#: src/Panel.php
+#: src/Panel.php templates/contracttab.html.twig
 msgid "Consumption = actual cost of all Azure subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice."
 msgstr "Consumo = custo real de todas as assinaturas do Azure. Custos que o contrato não cobre (Marketplace, excedente) também entram, então é uma aproximação: confira com a fatura."
-
-#: templates/contracttab.html.twig
-msgid "Consumption = actual cost of all collected subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice."
-msgstr "Consumo = custo real de todas as assinaturas coletadas. Custos que o contrato não cobre (Marketplace, excedente) também entram, então é uma aproximação: confira com a fatura."
 
 #: src/Panel.php src/Query.php
 msgid "Cost"

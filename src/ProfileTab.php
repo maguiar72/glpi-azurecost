@@ -10,8 +10,6 @@ use Session;
 /** "Azure Cost" tab on the Profile form, to assign the rights of the plugin. */
 class ProfileTab extends Profile
 {
-    public static string $rightname = 'profile';
-
     public static function getTable($classname = null)
     {
         return 'glpi_profiles';
@@ -25,7 +23,8 @@ class ProfileTab extends Profile
 
     public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
     {
-        if ($item instanceof Profile) {
+        // ajax/common.tabs.php does not ask getTabNameForItem(): the content checks the right itself
+        if ($item instanceof Profile && Session::haveRight('profile', READ)) {
             (new self())->showRights((int) $item->getID());
         }
         return true;

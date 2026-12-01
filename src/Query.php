@@ -386,11 +386,13 @@ final class Query
                 }
             }
             $contracts_id = (int) ($c['contracts_id'] ?? 0);
+            // the panel right does not give access to contracts: name and link only for who may read this one
+            $visible = $contracts_id && (new \Contract())->can($contracts_id, READ);
             $out[] = [
                 'id' => (int) $c['id'], 'name' => $c['name'], 'amount' => round($amount, 2),
                 'contracts_id' => $contracts_id,
-                'contract' => $contracts_id ? ($contracts[$contracts_id] ??= (string) \Dropdown::getDropdownName('glpi_contracts', $contracts_id)) : null,
-                'contract_url' => $contracts_id ? \Contract::getFormURLWithID($contracts_id) : null,
+                'contract' => $visible ? ($contracts[$contracts_id] ??= (string) \Dropdown::getDropdownName('glpi_contracts', $contracts_id)) : null,
+                'contract_url' => $visible ? \Contract::getFormURLWithID($contracts_id) : null,
                 'start' => $start, 'start_set' => (bool) $c['date_start'], 'end' => $c['date_end'], 'months' => $months,
                 'consumed' => round($consumed, 2), 'balance' => round($balance, 2),
                 'pct' => $amount > 0 ? round($consumed / $amount * 100, 1) : 0.0,
@@ -706,9 +708,19 @@ final class Query
         ) as $r) {
             $r['amount'] = rtrim(rtrim($r['amount'], '0'), '.');
             $r['provider'] = Focus::providerName($r['provider']);
+            // names come from the cloud providers and imported files
+            foreach (['subscription', 'service', 'resource_group', 'currency', 'provider'] as $k) {
+                $r[$k] = self::csvText((string) $r[$k]);
+            }
             $rows[] = array_values($r);
         }
         return $rows;
+    }
+
+    /** A text starting like a formula gets a quote, so that spreadsheets do not run it. */
+    private static function csvText(string $value): string
+    {
+        return preg_match('/^([=+@\t\r]|-.)/', $value) ? "'" . $value : $value;
     }
 
     // ------------------------------------------------------------------ write side

@@ -34,6 +34,12 @@ final class Db
     ];
     public const ALL = [...self::COLLECTED, self::BUDGETS, self::COMMITMENTS, self::ALERTS, self::LINKS];
 
+    /** DBmysql::quoteValue() turns the text "null" into NULL (GLPI 11 and 12): quote it as the text it is. */
+    public static function quote(mixed $value): string
+    {
+        return $value === 'null' || $value === 'NULL' ? "'{$value}'" : (string) DBmysql::quoteValue($value);
+    }
+
     public static function bind(string $sql, array $params): string
     {
         $parts = explode('?', $sql);
@@ -42,7 +48,7 @@ final class Db
         }
         $out = array_shift($parts);
         foreach (array_values($params) as $i => $value) {
-            $out .= DBmysql::quoteValue($value) . $parts[$i];
+            $out .= self::quote($value) . $parts[$i];
         }
         return $out;
     }
@@ -109,7 +115,7 @@ final class Db
         foreach (array_chunk($rows, $batch) as $chunk) {
             $values = [];
             foreach ($chunk as $row) {
-                $values[] = '(' . implode(',', array_map([DBmysql::class, 'quoteValue'], $row)) . ')';
+                $values[] = '(' . implode(',', array_map([self::class, 'quote'], $row)) . ')';
             }
             $DB->doQuery("INSERT INTO `{$table}` ({$cols}) VALUES " . implode(',', $values));
             $n += count($chunk);

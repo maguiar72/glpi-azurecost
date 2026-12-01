@@ -152,7 +152,7 @@ class SelfTestCommand extends AbstractCommand
             $html = \GlpiPlugin\Azurecost\ContractTab::render($contract);
             Query::linkCommitment($commitment, 0);
             $after = \GlpiPlugin\Azurecost\ContractTab::render($contract);
-            return ($c['contracts_id'] === $cid && $c['contract'] === 'Self-test contract' && str_contains($html, 'Self-test linked') && str_contains($html, 'azc-fill')
+            return ($c['contracts_id'] === $cid && str_contains($html, 'Self-test linked') && str_contains($html, 'azc-fill')
                 && !str_contains($after, 'azc-fill')) ?: 'unexpected tab';
         });
         $this->check('contract: unknown contract refused', static function () use ($commitment) {
@@ -463,6 +463,61 @@ class SelfTestCommand extends AbstractCommand
             Focus::import($file($head . $aws));
             return (!Demo::active() && $sum('azure') === 0.0 && abs($sum('aws') - 25.5) < 0.001) ?: json_encode([Demo::active(), $sum('azure'), $sum('aws')]);
         });
+        $this->check('text "null" is stored as text', static function () use ($file, $head, $month) {
+            Focus::import($file($head . "AWS,{$month}-01,1,1,USD,NULL,222,null,r-null,\"{\"\"k\"\":\"\"null\"\"}\"\n"));
+            return (Db::value('SELECT `tag_value` FROM `' . Db::TAGS . "` WHERE `scope` = 'focus/aws/222'") === 'null'
+                && Db::value('SELECT `service` FROM `' . Db::COSTS . "` WHERE `scope` = 'focus/aws/222'") === 'NULL') ?: 'turned into NULL';
+        });
+        $this->check('CSV export: no cell runs as a formula', static function () use ($file, $head, $month) {
+            Focus::import($file($head . "AWS,{$month}-01,-5,-5,USD,@SUM(A1),333,=1+1,,\n"));
+            $row = array_values(array_filter(Query::export(['from' => "{$month}-01", 'to' => date('Y-m-d')]), static fn ($r) => str_contains((string) $r[1], '1+1')))[0] ?? [];
+            return ($row && $row[1] === "'=1+1" && $row[2] === "'@SUM(A1)" && $row[3] === '-' && $row[5] === '-5') ?: json_encode($row);
+        });
+        $this->check('contract name only for who may read the contract', static function () use ($commitment) {
+            global $DB;
+            $DB->insert('glpi_contracts', ['name' => 'Self-test contract', 'entities_id' => 0]);
+            Query::linkCommitment($commitment, (int) $DB->insertId());
+            $name = static fn () => array_column(Query::commitmentList(Query::currency()), 'contract', 'id')[$commitment];
+            $session = $_SESSION;
+            try {
+                $_SESSION['glpiactiveentities'] = [0];
+                $_SESSION['glpiactiveentities_string'] = "'0'";
+                $_SESSION['glpiactive_entity'] = 0;
+                $_SESSION['glpiID'] = 2;
+                $_SESSION['glpiactiveprofile'] = [Cost::$rightname => READ, 'interface' => 'central'];
+                $hidden = $name();
+                $_SESSION['glpiactiveprofile']['contract'] = READ;
+                $shown = $name();
+            } finally {
+                $_SESSION = $session;
+            }
+            return ($hidden === null && $shown === 'Self-test contract') ?: json_encode([$hidden, $shown]);
+        });
+        $this->check('collector: token never sent outside Azure', static function () {
+            $sent = [];
+            $collector = new Collector(static function (string $m, string $url) use (&$sent): array {
+                $sent[] = $url;
+                $token = str_contains($url, 'login.microsoftonline.com') ? '{"access_token":"fake","expires_in":3600}' : '{}';
+                return ['status' => 200, 'headers' => [], 'body' => $token];
+            }, static fn (int $s) => null);
+            $arm = new \ReflectionMethod($collector, 'arm');
+            $refused = 0;
+            $bad = ['https://management.azure.com.example.org/next', 'https://management.azure.com:443@example.org/next',
+                'https://management.azure.com:8443/next', 'http://management.azure.com/next'];
+            foreach ($bad as $url) {
+                try {
+                    $arm->invoke($collector, $url);
+                } catch (\RuntimeException) {
+                    $refused++;
+                }
+            }
+            if ($refused !== count($bad) || $sent !== []) {
+                return "{$refused} refused, sent: " . implode(' ', $sent);
+            }
+            // the requests of a token are made before the one under test
+            $arm->invoke($collector, 'https://management.azure.com:443/subscriptions?$skiptoken=1');
+            return in_array('https://management.azure.com:443/subscriptions?$skiptoken=1', $sent, true) ?: 'port 443 refused';
+        });
         Query::deleteCommitment($commitment);
         array_map('unlink', $files);
     }
@@ -487,6 +542,21 @@ class SelfTestCommand extends AbstractCommand
             $id = (int) Config::get('profile_admin_id');
             $r = array_column(Db::rows('SELECT `name`, `rights` FROM `glpi_profilerights` WHERE `profiles_id` = ? AND `name` IN (?, ?)', [$id, Cost::$rightname, Config::RIGHT]), 'rights', 'name');
             return ($id > 0 && (int) ($r[Cost::$rightname] ?? -1) === (READ | UPDATE) && (int) ($r[Config::RIGHT] ?? -1) === (READ | UPDATE)) ?: 'got ' . json_encode($r);
+        });
+        $this->check('translations add no markup, address or script', static function () {
+            $bad = [];
+            foreach ((array) glob(dirname(__DIR__, 2) . '/locales/*.po') as $po) {
+                preg_match_all('/^msgid "(.*)"\nmsgstr "(.*)"$/m', (string) file_get_contents($po), $pairs, PREG_SET_ORDER);
+                foreach ($pairs as [, $id, $text]) {
+                    preg_match_all('~<[a-z/!]|https?://|javascript:|\bon[a-z]+=|##|&#?\w+;~i', $id === '' ? '' : $text, $found);
+                    foreach ($found[0] as $token) {
+                        if (!str_contains($id, $token)) {
+                            $bad[] = basename($po) . ": {$id}";
+                        }
+                    }
+                }
+            }
+            return $bad ? implode(' | ', $bad) : true;
         });
         $this->check('script strings are all defined', static function () {
             $js = (string) file_get_contents(dirname(__DIR__, 2) . '/public/js/azurecost.js');

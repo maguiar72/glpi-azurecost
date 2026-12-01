@@ -787,6 +787,10 @@ final class Collector
     /** GET/POST on Azure Resource Manager with retries on 429/5xx (honours Retry-After). */
     private function arm(string $url, ?array $body = null): array
     {
+        // "nextLink" comes from the answer: the token only goes to Azure (some APIs write the port in it)
+        if (!preg_match('~^' . preg_quote(self::ARM, '~') . '(:443)?/~i', $url)) {
+            throw new RuntimeException('address outside Azure Resource Manager refused');
+        }
         $attempts = 6;
         for ($n = 0; $n < $attempts; $n++) {
             try {

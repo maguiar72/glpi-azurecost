@@ -2,7 +2,6 @@
 
 namespace GlpiPlugin\Azurecost;
 
-use CommonDBTM;
 use NotificationEvent;
 use NumberFormatter;
 use Plugin;
@@ -12,10 +11,8 @@ use Plugin;
  * collection problem). One row per situation; it stays active while the situation holds and is
  * the item GLPI notifications are sent for (event "alert").
  */
-class Alert extends CommonDBTM
+class Alert extends Compat\GlpiDbItem
 {
-    public static string $rightname = 'plugin_azurecost_cost';
-
     public const KINDS = ['budget_over', 'budget_risk', 'commitment_depleted', 'commitment_risk', 'collection_problem'];
 
     public static function getTypeName($nb = 0)

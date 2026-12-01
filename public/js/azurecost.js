@@ -47,9 +47,11 @@
       return r.json();
     });
   }
+  // GLPI 11 requires the token on AJAX writes (GLPI 12 checks the origin of the request)
+  function csrf() { var m = document.querySelector('meta[property="glpi:csrf_token"]'); return m ? m.getAttribute('content') : ''; }
   function post(body) {
     return fetch(B.save, { method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) })
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Glpi-Csrf-Token': csrf() }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); }); })
       .then(load)
       .catch(function (e) { showError(t('save_failed', e.message)); });

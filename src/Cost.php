@@ -9,10 +9,8 @@ use Session;
  * Menu entry and access right of the panel.
  * READ shows the panel; UPDATE allows editing budgets and commitments.
  */
-class Cost extends CommonGLPI
+class Cost extends Compat\GlpiItem
 {
-    public static string $rightname = 'plugin_azurecost_cost';
-
     public static function getTypeName($nb = 0)
     {
         return Config::title();
