@@ -48,7 +48,7 @@ The seven views of the panel, with the demonstration data set (all names and amo
 
 ## Requirements
 
-GLPI 12.0 (tested on 12.0.1), PHP 8.2+. The import of a legacy database needs the PHP `sqlite3` extension
+GLPI 12.0 (tested on 12.0.2), PHP 8.2+. The import of a legacy database needs the PHP `sqlite3` extension
 (present in the official GLPI image).
 
 ## Install
