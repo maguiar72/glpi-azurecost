@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root>
+    <name>Azure Cost</name>
+    <key>azurecost</key>
+    <state>stable</state>
+    <description>
+        <short>
+            <en>Microsoft Azure cost dashboard inside GLPI.</en>
+            <pt>Painel de custos do Microsoft Azure dentro do GLPI.</pt>
+        </short>
+        <long>
+            <en>
+Dashboard of Microsoft Azure spending inside GLPI, built on Azure Cost Management data.
+
+- Cost per day and month, by service, subscription and resource group, with variation, trends and top resources.
+- Collector with schedule; Azure Advisor cost recommendations; actual and amortized cost.
+- Monthly budgets, prepaid commitments linked to GLPI contracts, and alerts through GLPI notifications.
+- Azure resources linked to GLPI assets, cost by tag and a check of mandatory tags.
+- Costs of other clouds imported from FOCUS files (CSV or CSV.GZ).
+            </en>
+            <pt>
+Painel dos gastos do Microsoft Azure dentro do GLPI, com dados do Azure Cost Management.
+
+- Custo por dia e por mês, por serviço, assinatura e grupo de recursos, com variação, tendência e maiores recursos.
+- Coletor com agenda; recomendações de custo do Azure Advisor; custo real e amortizado.
+- Orçamentos mensais, compromissos pré-pagos ligados aos contratos do GLPI e alertas pelas notificações do GLPI.
+- Recursos do Azure vinculados aos ativos do GLPI, custo por tag e conferência de tags obrigatórias.
+- Custos de outras nuvens importados de arquivos FOCUS (CSV ou CSV.GZ).
+            </pt>
+        </long>
+    </description>
+    <homepage>https://github.com/maguiar72/glpi-azurecost</homepage>
+    <download>https://github.com/maguiar72/glpi-azurecost/releases</download>
+    <issues>https://github.com/maguiar72/glpi-azurecost/issues</issues>
+    <readme>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/README.md</readme>
+    <changelog>https://github.com/maguiar72/glpi-azurecost/releases</changelog>
+    <authors>
+        <author>Marcos Aguiar</author>
+    </authors>
+    <versions>
+        <version>
+            <num>0.6.0</num>
+            <compatibility>~12.0</compatibility>
+            <download_url>https://github.com/maguiar72/glpi-azurecost/releases/download/v0.6.0/azurecost-0.6.0.zip</download_url>
+        </version>
+        <version>
+            <num>0.5.0</num>
+            <compatibility>~12.0</compatibility>
+            <download_url>https://github.com/maguiar72/glpi-azurecost/releases/download/v0.5.0/azurecost-0.5.0.zip</download_url>
+        </version>
+    </versions>
+    <langs>
+        <lang>en_GB</lang>
+        <lang>en_US</lang>
+        <lang>pt_BR</lang>
+    </langs>
+    <license>MIT</license>
+    <tags>
+        <en>
+            <tag>azure</tag>
+            <tag>cloud</tag>
+            <tag>cost</tag>
+            <tag>finops</tag>
+        </en>
+        <pt>
+            <tag>azure</tag>
+            <tag>nuvem</tag>
+            <tag>custos</tag>
+            <tag>finops</tag>
+        </pt>
+    </tags>
+    <screenshots>
+        <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/1-overview.png</screenshot>
+        <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/2-breakdown.png</screenshot>
+        <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/4-resources.png</screenshot>
+        <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/5-budget.png</screenshot>
+    </screenshots>
+</root>
