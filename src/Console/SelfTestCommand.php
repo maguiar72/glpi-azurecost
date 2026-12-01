@@ -12,6 +12,7 @@ use GlpiPlugin\Azurecost\Collector;
 use GlpiPlugin\Azurecost\Cost;
 use GlpiPlugin\Azurecost\Db;
 use GlpiPlugin\Azurecost\Demo;
+use GlpiPlugin\Azurecost\Focus;
 use GlpiPlugin\Azurecost\Panel;
 use GlpiPlugin\Azurecost\Query;
 use Symfony\Component\Console\Input\InputInterface;
@@ -386,6 +387,86 @@ class SelfTestCommand extends AbstractCommand
         $this->check('collector: automatic action is registered', static fn () => countElementsInTable('glpi_crontasks', ['itemtype' => Collector::class, 'name' => 'Collect']) === 1 ?: 'not registered');
     }
 
+    private function focusChecks(): void
+    {
+        $azure = Query::currency();
+        $month = date('Y-m', strtotime(date('Y-m-01') . ' -1 month'));
+        $files = [];
+        $file = static function (string $content, bool $gz = false) use (&$files): array {
+            $path = (string) tempnam(GLPI_TMP_DIR, 'azc');
+            file_put_contents($path, $gz ? gzencode($content) : $content);
+            $files[] = $path;
+            return [$path => basename($path)];
+        };
+        $head = "ProviderName,ChargePeriodStart,BilledCost,EffectiveCost,BillingCurrency,ServiceName,SubAccountId,SubAccountName,ResourceId,Tags\n";
+        $arn = 'arn:aws:rds:us-east-1:1:db:Self-Test-DB';
+        $aws = "AWS,{$month}-01T00:00:00Z,10.5,9,USD,Amazon RDS,111,Self AWS,{$arn},\"{\"\"System\"\":\"\"erp\"\"}\"\n"
+            . "AWS,{$month}-02T00:00:00Z,1.5E1,15,USD,Amazon S3,111,Self AWS,,{}\n";
+        $gcp = "Google Cloud,{$month}-03 00:00:00 UTC,7,7,{$azure},Compute Engine,p-1,Self GCP,//compute/vm-1,\"[{\"\"key\"\":\"\"system\"\",\"\"value\"\":\"\"web\"\"}]\"\n";
+        $sum = static fn (string $provider): float => (float) Db::value('SELECT COALESCE(SUM(`amount`),0) FROM `' . Db::COSTS . '` WHERE `provider` = ?', [$provider]);
+        $before = $sum('azure');
+        $commitment = Query::saveCommitment(0, 'Self-test focus', 1e9, '2000-01-01', null);
+        $consumed = static fn (): float => array_column(Query::commitmentList($azure), 'consumed', 'id')[$commitment];
+        $consumed_before = $consumed();
+
+        $this->check('focus: import of two clouds, plain and gzip', static function () use ($file, $head, $aws, $gcp, $sum, $before) {
+            $done = Focus::import($file($head . $aws) + $file($head . $gcp, true));
+            return ($done['aws']['rows'] === 2 && $done['gcp']['rows'] === 1 && abs($sum('aws') - 25.5) < 0.001 && abs($sum('gcp') - 7) < 0.001 && $sum('azure') === $before)
+                ?: json_encode([$done, $sum('aws'), $sum('gcp')]);
+        });
+        $this->check('focus: importing again replaces the months', static function () use ($file, $head, $aws, $sum) {
+            Focus::import($file($head . $aws));
+            return (abs($sum('aws') - 25.5) < 0.001 && abs($sum('gcp') - 7) < 0.001) ?: json_encode([$sum('aws'), $sum('gcp')]);
+        });
+        $this->check('focus: provider filter and currency', static function () use ($azure, $month) {
+            $q = ['from' => "{$month}-01", 'to' => date('Y-m-d'), 'provider' => 'aws'];
+            $d = Query::data($q);
+            $state = Query::state(['provider' => 'aws']);
+            return ($d['currency'] === 'USD' && abs($d['total'] - 25.5) < 0.001 && $state['subscriptions'] === ['Self AWS']
+                && count($state['providers']) === 3 && Query::currency() === $azure && ($azure === 'USD' || $d['commitments'] === []))
+                ?: json_encode([$d['currency'], $d['total'], $state['subscriptions'], Query::currency()]);
+        });
+        $this->check('focus: resources, tags and mandatory tags', static function () use ($month) {
+            \Config::setConfigurationValues(Config::CONTEXT, ['mandatory_tags' => 'system']);
+            $q = ['from' => "{$month}-01", 'to' => date('Y-m-d'), 'provider' => 'aws'];
+            $r = Query::resources($q);
+            \Config::setConfigurationValues(Config::CONTEXT, ['mandatory_tags' => '']);
+            $t = Query::tags($q);
+            return ($r['resources'] === 1 && $r['items'][0]['name'] === 'self-test-db' && $r['items'][0]['missing'] === [] && $r['compliance']['ok'] === 1
+                && $t['keys'][0]['v'] === 10.5) ?: json_encode([$r, $t]);
+        });
+        $this->check('focus: other clouds do not consume commitments', static fn () => abs($consumed() - $consumed_before) < 0.001 ?: 'consumption changed');
+        $this->check('focus: not the last collection of the panel', static function () {
+            return Query::state([])['last_collection']['mode'] !== 'focus' ?: 'import shown as collection';
+        });
+        $this->check('focus: invalid files refused, nothing written', static function () use ($file, $head, $aws, $sum) {
+            $refused = 0;
+            $bad = [
+                $head . $aws . "Microsoft,2026-01-01,1,1,USD,x,s,s,,{}\n",
+                $head . $aws . "AWS,2026-01-01,abc,1,USD,x,s,s,,{}\n",
+                $head . $aws . "AWS,2026-13-01,1,1,USD,x,s,s,,{}\n",
+                $head . $aws . "AWS,2026-01-01,1\n",
+                "ProviderName,BilledCost\nAWS,1\n",
+                $head,
+            ];
+            foreach ($bad as $content) {
+                try {
+                    Focus::import($file($content));
+                } catch (\InvalidArgumentException) {
+                    $refused++;
+                }
+            }
+            return ($refused === count($bad) && abs($sum('aws') - 25.5) < 0.001) ?: "{$refused} refused, " . $sum('aws');
+        });
+        $this->check('focus: demonstration data is discarded', static function () use ($file, $head, $aws, $sum) {
+            Demo::load(2, 'USD', false);
+            Focus::import($file($head . $aws));
+            return (!Demo::active() && $sum('azure') === 0.0 && abs($sum('aws') - 25.5) < 0.001) ?: json_encode([Demo::active(), $sum('azure'), $sum('aws')]);
+        });
+        Query::deleteCommitment($commitment);
+        array_map('unlink', $files);
+    }
+
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         global $DB;
@@ -536,6 +617,7 @@ class SelfTestCommand extends AbstractCommand
             $this->check('CSV export', static fn () => count(Query::export($q)) > 100 ?: 'too few rows');
             $this->phase3Checks();
             $this->collectorChecks();
+            $this->focusChecks();
             $this->check('panel renders', static function () {
                 $html = TemplateRenderer::getInstance()->render('@azurecost/dashboard.html.twig', Panel::context());
                 return (str_contains($html, 'id="azc-boot"') && str_contains($html, 'azc-view-collection')) ?: 'markers not found';
@@ -544,7 +626,7 @@ class SelfTestCommand extends AbstractCommand
                 $html = TemplateRenderer::getInstance()->render('@azurecost/config.html.twig', [
                     'title' => Config::title(), 'p' => Config::forForm(), 'sections' => ['management' => 'Management'], 'panel_url' => '#', 'profiles' => [], 'has_secret' => false, 'secret_from_env' => false,
                     'status' => Collector::status(), 'schedule' => Collector::schedule(), 'weekdays' => [1 => 'Monday'], 'timezones' => ['' => 'GLPI'],
-                    'subscriptions' => [['id' => 'aaaa', 'name' => 'Fake A']], 'demo' => ['active' => false, 'real' => false], 'js_url' => '#', 'css_url' => '#', 'boot_json' => '{}',
+                    'subscriptions' => [['id' => 'aaaa', 'name' => 'Fake A']], 'import_url' => '#', 'upload_limit' => '2M', 'demo' => ['active' => false, 'real' => false], 'js_url' => '#', 'css_url' => '#', 'boot_json' => '{}',
                 ]);
                 return (str_contains($html, 'name="refresh_seconds"') && str_contains($html, 'name="client_secret"') && !str_contains($html, 'fake-secret')
                     && str_contains($html, 'id="azc-test"') && str_contains($html, 'name="collect_hours[]"') && str_contains($html, 'value="/subscriptions/aaaa"') && str_contains($html, 'data-action="demo_load"')) ?: 'field not found';

@@ -16,6 +16,10 @@ final class Link
 
     public static function shortName(string $resource): string
     {
+        // AWS ARNs may end in "type:name"
+        if (str_starts_with($resource, 'arn:') && preg_match('~[^/:]+$~', $resource, $m)) {
+            return $m[0];
+        }
         $slash = strrpos($resource, '/');
         return $slash === false ? $resource : substr($resource, $slash + 1);
     }

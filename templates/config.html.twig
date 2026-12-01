@@ -131,6 +131,19 @@
       <button type="submit" name="update" value="1" class="btn btn-primary"><i class="ti ti-device-floppy"></i> {{ __('Save') }}</button>
     </div>
   </form>
+
+  <form method="post" action="{{ import_url }}" enctype="multipart/form-data" class="card mt-3">
+    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+    <div class="card-header"><h3 class="card-title"><i class="ti ti-upload"></i> {{ __('Import costs from other clouds (FOCUS)', 'azurecost') }}</h3></div>
+    <div class="card-body">
+      <label class="form-label" for="azc-focus">{{ __('CSV or CSV.GZ files', 'azurecost') }}</label>
+      <input type="file" class="form-control" id="azc-focus" name="focus[]" accept=".csv,.gz" multiple required>
+      <p class="text-secondary small mt-2 mb-0">{{ __('FOCUS cost and usage export of AWS, Google Cloud and others (not Azure, which is collected from its API). Each import replaces, per account, the months it contains: send all the files of a month together. Size limit per file: %s.', 'azurecost')|format(upload_limit) }}</p>
+    </div>
+    <div class="card-footer text-end">
+      <button type="submit" class="btn btn-primary"><i class="ti ti-upload"></i> {{ __('Import', 'azurecost') }}</button>
+    </div>
+  </form>
 </div>
 <link rel="stylesheet" href="{{ css_url }}">
 <script type="application/json" id="azc-config-boot">{{ boot_json|raw }}</script>

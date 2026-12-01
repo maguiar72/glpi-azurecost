@@ -323,7 +323,7 @@ final class Collector
         }
         $today = self::utc('today');
         $month = $today->modify('first day of this month');
-        $full = $full || (int) Db::value('SELECT COUNT(*) FROM `' . Db::COSTS . '`') === 0;
+        $full = $full || (int) Db::value('SELECT COUNT(*) FROM `' . Db::COSTS . "` WHERE `provider` = 'azure'") === 0;
         if ($full) {
             $from = $month->modify('-' . (max(1, (int) $this->cfg['backfill_months']) - 1) . ' months');
             $from_extra = max($from, $month->modify('-12 months'));

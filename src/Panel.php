@@ -46,6 +46,8 @@ final class Panel
         $z = static fn (string $s): string => str_replace('(%s)', '(' . $tz . ')', $s);
         return [
             'no_data' => __('No data in the period.', $d),
+            'cs_imported' => __('imported', $d),
+            'other_currencies' => __('Amounts shown in %s only. There are also costs in %s: choose the currency in the filter.', $d),
             'no_compare' => __('No data to compare.', $d),
             'no_history' => __('No history of closed months.', $d),
             'previous' => __('Previous', $d),
@@ -117,7 +119,7 @@ final class Panel
             'cm_surplus' => __('Estimated surplus at the end of the term', $d),
             'cm_shortfall' => __('Estimated shortfall at the end of the term', $d),
             'cm_warn_start' => __('Set the start date: until then consumption is added up from %s, the first day with collected data.', $d),
-            'cm_explain' => __('Consumption = actual cost of all collected subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice.', $d),
+            'cm_explain' => __('Consumption = actual cost of all Azure subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice.', $d),
             'cm_name' => __('Name', $d),
             'cm_start' => __('Start date', $d),
             'cm_end' => __('End date', $d),

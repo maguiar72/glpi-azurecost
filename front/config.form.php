@@ -55,6 +55,8 @@ TemplateRenderer::getInstance()->display('@azurecost/config.html.twig', [
         'management' => __('Management'), 'tools' => __('Tools'), 'assets' => __('Assets'), 'admin' => __('Administration'),
     ],
     'panel_url' => Cost::url(),
+    'import_url' => Cost::url('front/import.form.php'),
+    'upload_limit' => (string) ini_get('upload_max_filesize'),
     'profiles' => array_filter([
         (int) Config::get('profile_viewer_id') ? Dropdown::getDropdownName('glpi_profiles', (int) Config::get('profile_viewer_id')) : null,
         (int) Config::get('profile_admin_id') ? Dropdown::getDropdownName('glpi_profiles', (int) Config::get('profile_admin_id')) : null,

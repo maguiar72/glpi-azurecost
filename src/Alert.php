@@ -107,7 +107,7 @@ class Alert extends CommonDBTM
                     ];
                 }
             }
-            $last = Db::row('SELECT `status`, `error` FROM `' . Db::COLLECTIONS . '` ORDER BY `id` DESC LIMIT 1');
+            $last = Db::row('SELECT `status`, `error` FROM `' . Db::COLLECTIONS . "` WHERE `mode` <> 'focus' ORDER BY `id` DESC LIMIT 1");
             if ($last && $last['status'] === 'error') {
                 $found['collection_problem|*'] = [
                     __('Azure cost collection failed', 'azurecost'),

@@ -5,6 +5,14 @@ msgstr "Project-Id-Version: azurecost\nLanguage: \nMIME-Version: 1.0\nContent-Ty
 msgid "% of total cost"
 msgstr ""
 
+#: src/Focus.php
+msgid "%1$s, line %2$d: %3$s"
+msgstr ""
+
+#: src/Focus.php
+msgid "%1$s: %2$d row(s), %3$d account(s), %4$s to %5$s, billed %6$s"
+msgstr ""
+
 #: src/Panel.php
 msgid "%s budget target(s) exceeded"
 msgstr ""
@@ -169,6 +177,10 @@ msgstr ""
 msgid "Amounts in %s. Dark column: current year · light column: same month of the previous year. Hover a column to see the amount."
 msgstr ""
 
+#: src/Panel.php
+msgid "Amounts shown in %s only. There are also costs in %s: choose the currency in the filter."
+msgstr ""
+
 #: templates/config.html.twig
 msgid "App registration with the Reader and Cost Management Reader roles on the subscriptions (or Billing Reader on the billing account)."
 msgstr ""
@@ -249,6 +261,10 @@ msgstr ""
 msgid "Azure cost collection problem: %s"
 msgstr ""
 
+#: src/Focus.php
+msgid "Azure costs come from the API collection; importing them would count them twice."
+msgstr ""
+
 #: templates/assettab.html.twig
 msgid "Azure resources of this asset"
 msgstr ""
@@ -315,6 +331,10 @@ msgstr ""
 
 #: templates/dashboard.html.twig
 msgid "By subscription"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "CSV or CSV.GZ files"
 msgstr ""
 
 #: templates/config.html.twig
@@ -469,7 +489,11 @@ msgstr ""
 msgid "Consumed %1$s of %2$s. The balance is exhausted."
 msgstr ""
 
-#: src/Panel.php templates/contracttab.html.twig
+#: src/Panel.php
+msgid "Consumption = actual cost of all Azure subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice."
+msgstr ""
+
+#: templates/contracttab.html.twig
 msgid "Consumption = actual cost of all collected subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice."
 msgstr ""
 
@@ -517,7 +541,7 @@ msgstr ""
 msgid "Create a commitment from this contract"
 msgstr ""
 
-#: src/Query.php
+#: src/Query.php templates/dashboard.html.twig
 msgid "Currency"
 msgstr ""
 
@@ -559,6 +583,10 @@ msgstr ""
 
 #: templates/config.html.twig
 msgid "Days re-read by each scheduled collection"
+msgstr ""
+
+#: templates/dashboard.html.twig
+msgid "Default"
 msgstr ""
 
 #: templates/config.html.twig
@@ -637,6 +665,10 @@ msgstr ""
 msgid "Export CSV"
 msgstr ""
 
+#: templates/config.html.twig
+msgid "FOCUS cost and usage export of AWS, Google Cloud and others (not Azure, which is collected from its API). Each import replaces, per account, the months it contains: send all the files of a month together. Size limit per file: %s."
+msgstr ""
+
 #: src/Collector.php
 msgid "Fill in the tenant, the application (client) ID and the client secret."
 msgstr ""
@@ -699,6 +731,14 @@ msgstr ""
 
 #: src/Panel.php
 msgid "Impact"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Import"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Import costs from other clouds (FOCUS)"
 msgstr ""
 
 #: src/NotificationTargetAlert.php
@@ -885,6 +925,10 @@ msgstr ""
 msgid "No data to compare."
 msgstr ""
 
+#: front/import.form.php
+msgid "No file selected."
+msgstr ""
+
 #: src/Panel.php
 msgid "No history of closed months."
 msgstr ""
@@ -1007,6 +1051,10 @@ msgstr ""
 
 #: templates/config.html.twig
 msgid "Provided by the AZURECOST_CLIENT_SECRET environment variable, which takes precedence."
+msgstr ""
+
+#: src/Query.php templates/dashboard.html.twig
+msgid "Provider"
 msgstr ""
 
 #: templates/config.html.twig
@@ -1158,7 +1206,7 @@ msgid "Since"
 msgstr ""
 
 #: templates/dashboard.html.twig
-msgid "Source: Azure Cost Management (actual cost). Typical delay of 8 to 24 hours."
+msgid "Sources: Azure Cost Management (actual cost, typical delay of 8 to 24 hours) and imported FOCUS files (billed cost)."
 msgstr ""
 
 #: src/Alert.php
@@ -1213,6 +1261,10 @@ msgstr ""
 msgid "Tag values listed"
 msgstr ""
 
+#: src/Focus.php
+msgid "Tags is not a JSON object"
+msgstr ""
+
 #: templates/config.html.twig
 msgid "Takes effect on the next login."
 msgstr ""
@@ -1251,6 +1303,10 @@ msgstr ""
 
 #: src/Query.php
 msgid "The end date must be after the start date."
+msgstr ""
+
+#: src/Focus.php
+msgid "The file has no cost rows."
 msgstr ""
 
 #: src/Query.php
@@ -1361,6 +1417,10 @@ msgstr ""
 msgid "Update data"
 msgstr ""
 
+#: front/import.form.php
+msgid "Upload failed: %s (check the size limit)."
+msgstr ""
+
 #: templates/config.html.twig
 msgid "Uses the values typed above, even before saving. Nothing is collected."
 msgstr ""
@@ -1433,12 +1493,36 @@ msgstr ""
 msgid "could not check now"
 msgstr ""
 
+#: src/Focus.php
+msgid "empty provider"
+msgstr ""
+
 #: src/Panel.php
 msgid "error"
 msgstr ""
 
+#: src/Focus.php
+msgid "file not readable"
+msgstr ""
+
 #: templates/config.html.twig
 msgid "http(s):// or a path starting with /. Empty hides the button."
+msgstr ""
+
+#: src/Panel.php
+msgid "imported"
+msgstr ""
+
+#: src/Focus.php
+msgid "invalid BillingCurrency"
+msgstr ""
+
+#: src/Focus.php
+msgid "invalid ChargePeriodStart"
+msgstr ""
+
+#: src/Focus.php
+msgid "invalid cost"
 msgstr ""
 
 #: src/Panel.php
@@ -1467,6 +1551,10 @@ msgstr ""
 
 #: templates/config.html.twig
 msgid "none (no day or hour ticked)"
+msgstr ""
+
+#: src/Focus.php
+msgid "not a FOCUS file, missing columns: %s"
 msgstr ""
 
 #: front/config.form.php
@@ -1539,4 +1627,8 @@ msgstr ""
 
 #: src/Panel.php
 msgid "vs previous"
+msgstr ""
+
+#: src/Focus.php
+msgid "wrong number of columns"
 msgstr ""

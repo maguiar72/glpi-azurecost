@@ -46,8 +46,10 @@ final class Importer
 
         $DB->beginTransaction();
         try {
+            // imported FOCUS files (scope "focus/...") are kept
+            $scoped = [Db::COSTS, Db::RESOURCES, Db::TAGS, Db::AMORTIZED, Db::INVENTORY];
             foreach (Db::COLLECTED as $table) {
-                $DB->doQuery("DELETE FROM `{$table}`");
+                $DB->doQuery("DELETE FROM `{$table}`" . (in_array($table, $scoped, true) ? " WHERE `scope` NOT LIKE 'focus/%'" : ''));
             }
 
             $rows = [];

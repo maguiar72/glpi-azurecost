@@ -9,9 +9,10 @@ Dashboard of Microsoft Azure spending inside GLPI, built on Azure Cost Managemen
 - monthly budgets per subscription, with projection;
 - prepaid commitments (for example Azure Prepayment credits): balance, burn rate and estimated exhaustion date;
 - Azure Advisor cost recommendations and actual × amortized cost;
+- costs of other clouds (AWS, Google Cloud, …) imported from FOCUS files, with provider and currency filters;
 - coverage of the data collection, and CSV export.
 
-Status: **0.5.0 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
+Status: **0.6.0 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
 also come from an import or from the demonstration data set (see the console commands).
 
 ## Screenshots
@@ -93,6 +94,24 @@ first real collection discards it automatically. The first collection reads the 
 daily ones re-read the last days, because Azure keeps adjusting recent costs. A subscription that fails does
 not stop the others, and the *Collection* tab shows what happened to each one.
 
+## Other clouds (FOCUS import)
+
+The settings screen (or the console) imports cost and usage files in the
+[FOCUS](https://focus.finops.org) format, CSV or CSV.GZ, as exported by AWS, Google Cloud and others.
+Parquet is not read.
+
+- Columns used: `ProviderName` (or `ServiceProviderName`), `ChargePeriodStart`, `BilledCost`,
+  `BillingCurrency` and `ServiceName` (required); `EffectiveCost` (shown as amortized cost),
+  `SubAccountId`/`SubAccountName` (or `BillingAccountId`/`BillingAccountName`), `ResourceId` and `Tags`
+  (JSON object, or a list of `key`/`value`).
+- **Each import replaces, per account, the months it contains**, so it can be repeated. A month split into
+  several files must be imported with all of them at once. Any invalid row refuses the whole import.
+- **Azure rows are refused**: Azure is collected from its API and would be counted twice.
+- Large exports: use the console command; the upload is limited by the PHP settings of the server.
+- Amounts are never converted. With more than one currency, the panel shows one at a time (filter
+  *Currency*). Budgets and their alerts use the default currency. Commitments, Advisor, the collector and
+  the collection coverage are Azure only. Subscriptions and accounts are told apart by name.
+
 ## GLPI contracts and alerts
 
 - **Contracts**: a commitment can be linked to a GLPI contract. The contract gets an *Azure Cost* tab with the
@@ -134,6 +153,7 @@ Amounts, dates and numbers follow the language of the logged-in user.
 | `plugins:azurecost:collect [--full] [--budget=120] [--until-done]` | Runs the collector by hand, or resumes the collection in progress |
 | `plugins:azurecost:alerts` | Evaluates the alerts now and sends the notifications |
 | `plugins:azurecost:import <consumo.db> [--with-settings]` | Imports the SQLite database of the stand-alone `azure-consumo` collector; replaces the collected data, keeps budgets and commitments unless forced |
+| `plugins:azurecost:import-focus <files…>` | Imports FOCUS cost files of other clouds (see above) |
 | `plugins:azurecost:selftest` | Checks the installation and exercises every query and screen inside a rolled-back transaction |
 
 ## Translations

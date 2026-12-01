@@ -5,6 +5,14 @@ msgstr "Project-Id-Version: azurecost\nLanguage: pt_BR\nMIME-Version: 1.0\nConte
 msgid "% of total cost"
 msgstr "% do custo total"
 
+#: src/Focus.php
+msgid "%1$s, line %2$d: %3$s"
+msgstr "%1$s, linha %2$d: %3$s"
+
+#: src/Focus.php
+msgid "%1$s: %2$d row(s), %3$d account(s), %4$s to %5$s, billed %6$s"
+msgstr "%1$s: %2$d linha(s), %3$d conta(s), de %4$s a %5$s, faturado %6$s"
+
 #: src/Panel.php
 msgid "%s budget target(s) exceeded"
 msgstr "%s meta(s) de orçamento estourada(s)"
@@ -169,6 +177,10 @@ msgstr "Valores"
 msgid "Amounts in %s. Dark column: current year · light column: same month of the previous year. Hover a column to see the amount."
 msgstr "Valores em %s. Coluna escura: ano atual · coluna clara: mesmo mês do ano anterior. Passe o mouse sobre a coluna para ver o valor."
 
+#: src/Panel.php
+msgid "Amounts shown in %s only. There are also costs in %s: choose the currency in the filter."
+msgstr "Valores somente em %s. Há também custos em %s: escolha a moeda no filtro."
+
 #: templates/config.html.twig
 msgid "App registration with the Reader and Cost Management Reader roles on the subscriptions (or Billing Reader on the billing account)."
 msgstr "Registro de aplicativo com os papéis Reader e Cost Management Reader nas assinaturas (ou Billing Reader na conta de cobrança)."
@@ -249,6 +261,10 @@ msgstr "Falha na coleta de custos do Azure"
 msgid "Azure cost collection problem: %s"
 msgstr "Problema na coleta de custos do Azure: %s"
 
+#: src/Focus.php
+msgid "Azure costs come from the API collection; importing them would count them twice."
+msgstr "Os custos do Azure vêm da coleta pela API; importá-los os contaria duas vezes."
+
 #: templates/assettab.html.twig
 msgid "Azure resources of this asset"
 msgstr "Recursos do Azure deste ativo"
@@ -316,6 +332,10 @@ msgstr "Por serviço"
 #: templates/dashboard.html.twig
 msgid "By subscription"
 msgstr "Por assinatura"
+
+#: templates/config.html.twig
+msgid "CSV or CSV.GZ files"
+msgstr "Arquivos CSV ou CSV.GZ"
 
 #: templates/config.html.twig
 msgid "Cancel the collection in progress"
@@ -469,7 +489,11 @@ msgstr "Consumido"
 msgid "Consumed %1$s of %2$s. The balance is exhausted."
 msgstr "Consumido %1$s de %2$s. O saldo está esgotado."
 
-#: src/Panel.php templates/contracttab.html.twig
+#: src/Panel.php
+msgid "Consumption = actual cost of all Azure subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice."
+msgstr "Consumo = custo real de todas as assinaturas do Azure. Custos que o contrato não cobre (Marketplace, excedente) também entram, então é uma aproximação: confira com a fatura."
+
+#: templates/contracttab.html.twig
 msgid "Consumption = actual cost of all collected subscriptions. Costs the commitment does not cover (Marketplace, overage) are also included, so this is an approximation: check it against the invoice."
 msgstr "Consumo = custo real de todas as assinaturas coletadas. Custos que o contrato não cobre (Marketplace, excedente) também entram, então é uma aproximação: confira com a fatura."
 
@@ -517,7 +541,7 @@ msgstr "Não foi possível salvar: %s"
 msgid "Create a commitment from this contract"
 msgstr "Criar contrato de créditos a partir deste contrato"
 
-#: src/Query.php
+#: src/Query.php templates/dashboard.html.twig
 msgid "Currency"
 msgstr "Moeda"
 
@@ -560,6 +584,10 @@ msgstr "Dias da semana"
 #: templates/config.html.twig
 msgid "Days re-read by each scheduled collection"
 msgstr "Dias relidos a cada coleta agendada"
+
+#: templates/dashboard.html.twig
+msgid "Default"
+msgstr "Padrão"
 
 #: templates/config.html.twig
 msgid "Demonstration data"
@@ -637,6 +665,10 @@ msgstr "Sobra estimada no fim da vigência"
 msgid "Export CSV"
 msgstr "Exportar CSV"
 
+#: templates/config.html.twig
+msgid "FOCUS cost and usage export of AWS, Google Cloud and others (not Azure, which is collected from its API). Each import replaces, per account, the months it contains: send all the files of a month together. Size limit per file: %s."
+msgstr "Exportação FOCUS de custo e uso da AWS, do Google Cloud e de outros (não do Azure, que é coletado pela API). Cada importação substitui, por conta, os meses que contém: envie juntos todos os arquivos de um mês. Limite por arquivo: %s."
+
 #: src/Collector.php
 msgid "Fill in the tenant, the application (client) ID and the client secret."
 msgstr "Preencha o tenant, o ID do aplicativo (cliente) e o segredo do cliente."
@@ -700,6 +732,14 @@ msgstr "Custo identificado"
 #: src/Panel.php
 msgid "Impact"
 msgstr "Impacto"
+
+#: templates/config.html.twig
+msgid "Import"
+msgstr "Importar"
+
+#: templates/config.html.twig
+msgid "Import costs from other clouds (FOCUS)"
+msgstr "Importar custos de outras nuvens (FOCUS)"
 
 #: src/NotificationTargetAlert.php
 msgid "Kind of alert"
@@ -885,6 +925,10 @@ msgstr "Sem dados no período."
 msgid "No data to compare."
 msgstr "Sem dados para comparar."
 
+#: front/import.form.php
+msgid "No file selected."
+msgstr "Nenhum arquivo selecionado."
+
 #: src/Panel.php
 msgid "No history of closed months."
 msgstr "Sem histórico de meses fechados."
@@ -1008,6 +1052,10 @@ msgstr "Projeção acima da meta"
 #: templates/config.html.twig
 msgid "Provided by the AZURECOST_CLIENT_SECRET environment variable, which takes precedence."
 msgstr "Fornecido pela variável de ambiente AZURECOST_CLIENT_SECRET, que tem precedência."
+
+#: src/Query.php templates/dashboard.html.twig
+msgid "Provider"
+msgstr "Provedor"
 
 #: templates/config.html.twig
 msgid "Raise alerts after each collection"
@@ -1158,8 +1206,8 @@ msgid "Since"
 msgstr "Desde"
 
 #: templates/dashboard.html.twig
-msgid "Source: Azure Cost Management (actual cost). Typical delay of 8 to 24 hours."
-msgstr "Fonte: Azure Cost Management (custo real). Atraso típico de 8 a 24 horas."
+msgid "Sources: Azure Cost Management (actual cost, typical delay of 8 to 24 hours) and imported FOCUS files (billed cost)."
+msgstr "Fontes: Azure Cost Management (custo real, atraso típico de 8 a 24 horas) e arquivos FOCUS importados (custo faturado)."
 
 #: src/Alert.php
 msgid "Spent this month %1$s, above the monthly target of %2$s (%3$s%%). Projection for the month: %4$s."
@@ -1213,6 +1261,10 @@ msgstr "Valor da tag"
 msgid "Tag values listed"
 msgstr "Valores de tag listados"
 
+#: src/Focus.php
+msgid "Tags is not a JSON object"
+msgstr "Tags não é um objeto JSON"
+
 #: templates/config.html.twig
 msgid "Takes effect on the next login."
 msgstr "Vale a partir do próximo login."
@@ -1252,6 +1304,10 @@ msgstr "A coleta é dividida em etapas e continua na execução seguinte."
 #: src/Query.php
 msgid "The end date must be after the start date."
 msgstr "O fim deve ser posterior ao início."
+
+#: src/Focus.php
+msgid "The file has no cost rows."
+msgstr "O arquivo não tem linhas de custo."
 
 #: src/Query.php
 msgid "The name is required."
@@ -1361,6 +1417,10 @@ msgstr "Desvincular deste contrato"
 msgid "Update data"
 msgstr "Atualizar dados"
 
+#: front/import.form.php
+msgid "Upload failed: %s (check the size limit)."
+msgstr "Falha no envio: %s (confira o limite de tamanho)."
+
 #: templates/config.html.twig
 msgid "Uses the values typed above, even before saving. Nothing is collected."
 msgstr "Usa os valores digitados acima, mesmo antes de salvar. Nada é coletado."
@@ -1433,13 +1493,37 @@ msgstr "custos legíveis"
 msgid "could not check now"
 msgstr "não foi possível verificar agora"
 
+#: src/Focus.php
+msgid "empty provider"
+msgstr "provedor vazio"
+
 #: src/Panel.php
 msgid "error"
 msgstr "erro"
 
+#: src/Focus.php
+msgid "file not readable"
+msgstr "não foi possível ler o arquivo"
+
 #: templates/config.html.twig
 msgid "http(s):// or a path starting with /. Empty hides the button."
 msgstr "http(s):// ou um caminho começando com /. Vazio esconde o botão."
+
+#: src/Panel.php
+msgid "imported"
+msgstr "importado"
+
+#: src/Focus.php
+msgid "invalid BillingCurrency"
+msgstr "BillingCurrency inválida"
+
+#: src/Focus.php
+msgid "invalid ChargePeriodStart"
+msgstr "ChargePeriodStart inválido"
+
+#: src/Focus.php
+msgid "invalid cost"
+msgstr "custo inválido"
 
 #: src/Panel.php
 msgid "linked (no access)"
@@ -1468,6 +1552,10 @@ msgstr "sem permissão para ler custos"
 #: templates/config.html.twig
 msgid "none (no day or hour ticked)"
 msgstr "nenhuma (nenhum dia ou hora marcado)"
+
+#: src/Focus.php
+msgid "not a FOCUS file, missing columns: %s"
+msgstr "não é um arquivo FOCUS, faltam as colunas: %s"
 
 #: front/config.form.php
 msgid "not checked"
@@ -1540,3 +1628,7 @@ msgstr "desconhecido"
 #: src/Panel.php
 msgid "vs previous"
 msgstr "vs anterior"
+
+#: src/Focus.php
+msgid "wrong number of columns"
+msgstr "número de colunas errado"

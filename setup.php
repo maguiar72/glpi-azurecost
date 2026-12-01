@@ -19,7 +19,7 @@ use GlpiPlugin\Azurecost\ContractTab;
 use GlpiPlugin\Azurecost\Cost;
 use GlpiPlugin\Azurecost\ProfileTab;
 
-define('PLUGIN_AZURECOST_VERSION', '0.5.0');
+define('PLUGIN_AZURECOST_VERSION', '0.6.0');
 define('PLUGIN_AZURECOST_MIN_GLPI', '12.0.0');
 define('PLUGIN_AZURECOST_MAX_GLPI', '12.0.99');
 

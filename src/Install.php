@@ -196,6 +196,12 @@ final class Install
                 $DB->doQuery("CREATE TABLE `{$table}` ({$definition}) {$end}");
             }
         }
+        // 0.6.0: cloud of each cost row; what the Azure collector writes takes the default
+        foreach ([Db::COSTS, Db::RESOURCES, Db::TAGS, Db::AMORTIZED] as $table) {
+            if (!$DB->fieldExists($table, 'provider')) {
+                $DB->doQuery("ALTER TABLE `{$table}` ADD COLUMN `provider` varchar(40) NOT NULL DEFAULT 'azure', ADD KEY `provider` (`provider`)");
+            }
+        }
         // 0.3.0: link between a commitment and a GLPI contract
         if (!$DB->fieldExists(Db::COMMITMENTS, 'contracts_id')) {
             $DB->doQuery('ALTER TABLE `' . Db::COMMITMENTS . "` ADD COLUMN `contracts_id` int {$sign} NOT NULL DEFAULT '0', ADD KEY `contracts_id` (`contracts_id`)");

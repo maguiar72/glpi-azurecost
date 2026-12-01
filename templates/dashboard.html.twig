@@ -31,10 +31,15 @@
   <div id="azc-banner-demo" class="alert alert-warning azc-banner" hidden>{{ __('DEMONSTRATION DATA: the amounts below are fictitious.', 'azurecost') }}</div>
   <div id="azc-banner-error" class="alert alert-danger azc-banner" hidden></div>
   <div id="azc-banner-empty" class="alert alert-info azc-banner" hidden></div>
+  <div id="azc-banner-currency" class="alert alert-info azc-banner" hidden></div>
 
   <form id="azc-filters" class="azc-filters">
     <label class="azc-per">{{ __('From', 'azurecost') }} <input type="date" class="form-control form-control-sm" id="azc-from" required></label>
     <label class="azc-per">{{ __('To', 'azurecost') }} <input type="date" class="form-control form-control-sm" id="azc-to" required></label>
+    <label id="azc-provider-label" hidden>{{ __('Provider', 'azurecost') }}
+      <select class="form-select form-select-sm" id="azc-provider"><option value="">{{ __('All', 'azurecost') }}</option></select></label>
+    <label id="azc-currency-label" hidden>{{ __('Currency', 'azurecost') }}
+      <select class="form-select form-select-sm" id="azc-currency"><option value="">{{ __('Default', 'azurecost') }}</option></select></label>
     <label>{{ __('Subscription', 'azurecost') }}
       <select class="form-select form-select-sm" id="azc-subscription"><option value="">{{ __('All', 'azurecost') }}</option></select></label>
     <span class="azc-shortcuts azc-per">
@@ -121,7 +126,7 @@
       <div id="azc-t-alerts"></div></section>
   </div>
 
-  <p class="azc-footer">{{ cfg.footer_note ?: __('Source: Azure Cost Management (actual cost). Typical delay of 8 to 24 hours.', 'azurecost') }}</p>
+  <p class="azc-footer">{{ cfg.footer_note ?: __('Sources: Azure Cost Management (actual cost, typical delay of 8 to 24 hours) and imported FOCUS files (billed cost).', 'azurecost') }}</p>
 </div>
 <script type="application/json" id="azc-boot">{{ boot_json|raw }}</script>
 <script src="{{ js_url }}"></script>

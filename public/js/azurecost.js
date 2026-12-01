@@ -54,7 +54,19 @@
       .then(load)
       .catch(function (e) { showError(t('save_failed', e.message)); });
   }
-  function period() { return { from: $('from').value, to: $('to').value, subscription: $('subscription').value }; }
+  function scope() { return { subscription: $('subscription').value, provider: $('provider').value, currency: $('currency').value }; }
+  function period() { return Object.assign({ from: $('from').value, to: $('to').value }, scope()); }
+  // refills a filter keeping its first option ("all") and, when still offered, the chosen value
+  function options(sel, list) {
+    var key = JSON.stringify(list);
+    if (sel.dataset.list === key) return;
+    var chosen = sel.value;
+    sel.dataset.list = key; sel.length = 1;
+    list.forEach(function (i) { var o = h('option', '', i.name); o.value = i.k; sel.appendChild(o); });
+    sel.value = chosen;
+    if (sel.selectedIndex < 0) sel.value = '';
+  }
+  function same(x) { return { k: x, name: x }; }
   var fieldSeq = 0;
   function input(type, cls, label, value) {
     var i = h('input', 'form-control form-control-sm' + (cls ? ' ' + cls : '')); i.type = type; i.setAttribute('aria-label', label); i.title = label;
@@ -278,6 +290,7 @@
       columns($('g-month'), d.by_month, monthTxt, false, 'legend_month');
       var a = d.alerts, box = $('alerts'); box.textContent = '';
       function chip(txt, cls, href) { var c = h('a', 'azc-chip ' + cls, txt); c.href = href; box.appendChild(c); }
+      if (!a) { box.hidden = true; return; }
       if (a.budget_over) chip(t('al_over', a.budget_over), 'over', '#budget');
       if (a.commitment === 'depleted') chip(t('al_depleted'), 'over', '#budget');
       else if (a.commitment === 'risk') chip(t('al_risk'), 'risk', '#budget');
@@ -295,7 +308,7 @@
   }
 
   function vVariation() {
-    return get('variation', { subscription: $('subscription').value }).then(function (d) {
+    return get('variation', scope()).then(function (d) {
       currency = d.currency; var v = d.month;
       $('var-period').textContent = t('var_period', dateTxt(v.current[0]), dateTxt(v.current[1]), dateTxt(v.previous[0]), dateTxt(v.previous[1]));
       variationTable($('v-service'), v.service); variationTable($('v-subscription'), v.subscription);
@@ -362,10 +375,7 @@
         g.keys.forEach(function (k) { var x = tb2.insertRow(); x.appendChild(td(k.key)); x.appendChild(td(money(k.v), 'azc-num')); x.appendChild(td(k.pct == null ? '—' : num(k.pct, 1) + '%', 'azc-num')); });
         tg.appendChild(tt);
       }
-      var sel = $('tag'), chosen = sel.value;
-      if (sel.options.length - 1 !== g.keys.length) {
-        sel.length = 1; g.keys.forEach(function (k) { var o = h('option', '', k.key); o.value = k.key; sel.appendChild(o); }); sel.value = chosen;
-      }
+      options($('tag'), g.keys.map(function (k) { return same(k.key); }));
       var tv = $('t-tag-values'); tv.textContent = '';
       if (g.values.length) {
         var t3 = table([t('tag_value'), t('cost')], [1]), b3 = t3.tBodies[0];
@@ -382,7 +392,7 @@
   }
 
   function vSavings() {
-    return get('savings', { subscription: $('subscription').value }).then(function (d) {
+    return get('savings', scope()).then(function (d) {
       currency = d.currency;
       $('adv-summary').textContent = d.count ? t('adv_summary', d.count, money(d.largest)) : t('adv_none');
       var target = $('t-advisor'); target.textContent = '';
@@ -425,7 +435,7 @@
   function showError(msg) { var e = $('banner-error'); e.hidden = false; e.textContent = msg; }
 
   function header() {
-    return get('state').then(function (d) {
+    return get('state', { provider: $('provider').value, currency: $('currency').value }).then(function (d) {
       currency = d.currency;
       $('banner-demo').hidden = d.mode !== 'demo';
       var last = d.last_collection;
@@ -442,10 +452,14 @@
       var e = $('banner-error');
       e.hidden = !(last && (last.status === 'error' || last.status === 'partial') && last.error);
       if (!e.hidden) e.textContent = t('hdr_problem', T['cs_' + last.status] || last.status, String(last.error).slice(0, 220));
-      var sel = $('subscription'), chosen = sel.value;
-      if (sel.options.length - 1 !== d.subscriptions.length) {
-        sel.length = 1; d.subscriptions.forEach(function (a) { var o = h('option', '', a); o.value = a; sel.appendChild(o); }); sel.value = chosen;
-      }
+      options($('subscription'), d.subscriptions.map(same));
+      options($('provider'), d.providers);
+      $('provider-label').hidden = d.providers.length < 2;
+      options($('currency'), d.currencies.map(same));
+      $('currency-label').hidden = d.currencies.length < 2 && !$('currency').value;
+      var note = $('banner-currency');
+      note.hidden = !d.other_currencies.length || !(VIEWS[current].period || VIEWS[current].filter);
+      note.textContent = t('other_currencies', d.currency, d.other_currencies.join(', '));
       $('csv').href = B.export + '?' + new URLSearchParams(period()).toString();
     });
   }
@@ -476,7 +490,8 @@
   }
 
   document.querySelectorAll('#azc-filters .azc-shortcuts button').forEach(function (b) { b.addEventListener('click', function () { shortcut(b.dataset.p); }); });
-  ['from', 'to', 'subscription', 'tag'].forEach(function (i) { $(i).addEventListener('change', load); });
+  ['from', 'to', 'subscription', 'tag', 'currency'].forEach(function (i) { $(i).addEventListener('change', load); });
+  $('provider').addEventListener('change', function () { $('subscription').value = ''; $('currency').value = ''; $('tag').value = ''; load(); });
   $('filters').addEventListener('submit', function (e) { e.preventDefault(); });
   $('search-form').addEventListener('submit', function (e) { e.preventDefault(); load(); });
   $('collect').addEventListener('click', function (e) {
