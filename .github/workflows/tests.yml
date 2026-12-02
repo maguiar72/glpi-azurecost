@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  code-style:
+    name: PSR-12 (phpcs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD":/app -w /app composer:2 sh -c 'composer install --no-interaction --ignore-platform-reqs && vendor/bin/phpcs'
+
+  glpi:
+    name: GLPI ${{ matrix.glpi }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        glpi: ['11.0.12', '12.0.2']   # update when a newer GLPI is released
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install, load, self-test and uninstall on a clean GLPI
+        run: bash ci/ensaio-publico.sh ${{ matrix.glpi }}

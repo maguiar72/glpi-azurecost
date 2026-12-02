@@ -9,10 +9,13 @@ All notable changes to this plugin are listed here. The format follows
 ### Added
 - Plugin logo (`azurecost.png`) for the GLPI plugins directory.
 - `composer.json` and `.phpcs.xml`: `composer cs` checks the code against PSR-12 (the style of the GLPI core).
+- GitHub workflow (`.github/workflows/tests.yml`): PSR-12 check, and install, class loading, self-test and clean
+  uninstall on a clean GLPI 11.0.12 and 12.0.2 (`ci/ensaio-publico.sh`, which needs only Docker).
 
 ### Changed
 - `homepage` in `setup.php` now points to the project page.
 - Whitespace-only fixes reported by PSR-12 (no change in behaviour).
+- `SECURITY.md`: vulnerabilities are reported privately through the GitHub Security tab (now enabled).
 
 ## [0.7.0] - 2026-12-01
 

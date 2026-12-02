@@ -9,9 +9,9 @@ running the plugin installation again (see the README).
 
 Please do not describe a vulnerability in a public issue.
 
-1. Open an issue at https://github.com/maguiar72/glpi-azurecost/issues titled "Security contact request",
-   **without technical details**. The author answers with a private way to send the report.
-2. If GitHub shows "Report a vulnerability" under the Security tab of the repository, you can use it instead.
+Use **Report a vulnerability** under the Security tab of the repository
+(https://github.com/maguiar72/glpi-azurecost/security/advisories/new). The report stays private between you
+and the author until a fix is released.
 
 Useful information: the plugin and GLPI versions, what can be done, and how to reproduce it.
 You will get an answer, and the fix is published in a new release with a note in the changelog.
