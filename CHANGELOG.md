@@ -4,6 +4,16 @@ All notable changes to this plugin are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Plugin logo (`azurecost.png`) for the GLPI plugins directory.
+- `composer.json` and `.phpcs.xml`: `composer cs` checks the code against PSR-12 (the style of the GLPI core).
+
+### Changed
+- `homepage` in `setup.php` now points to the project page.
+- Whitespace-only fixes reported by PSR-12 (no change in behaviour).
+
 ## [0.7.0] - 2026-12-01
 
 ### Added

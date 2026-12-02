@@ -1,0 +1,24 @@
+{
+    "name": "maguiar72/glpi-azurecost",
+    "description": "Microsoft Azure cost dashboard inside GLPI",
+    "type": "glpi-plugin",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Marcos Aguiar"
+        }
+    ],
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "squizlabs/php_codesniffer": "^3.10"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "scripts": {
+        "cs": "phpcs -p",
+        "cs:fix": "phpcbf"
+    }
+}

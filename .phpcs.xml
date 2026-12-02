@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<ruleset name="azurecost">
+    <description>PSR-12, o estilo do núcleo do GLPI 11/12 (o glpi-project/coding-standard está abandonado e usa o estilo antigo de 3 espaços).</description>
+    <file>.</file>
+    <exclude-pattern>vendor/*</exclude-pattern>
+    <exclude-pattern>locales/*</exclude-pattern>
+    <exclude-pattern>tools/*</exclude-pattern>
+    <arg name="extensions" value="php"/>
+    <rule ref="PSR12">
+        <!-- SQL e condições compostas ficam em uma linha; só avisa acima de 200 colunas -->
+        <exclude name="Generic.Files.LineLength"/>
+    </rule>
+    <rule ref="Generic.Files.LineLength">
+        <properties>
+            <property name="lineLimit" value="200"/>
+            <property name="absoluteLineLimit" value="0"/>
+        </properties>
+    </rule>
+    <!-- A classe base é declarada conforme a versão do GLPI (11 x 12): duas declarações no mesmo arquivo, de propósito -->
+    <rule ref="PSR1.Classes.ClassDeclaration.MultipleClasses">
+        <exclude-pattern>src/Compat/*</exclude-pattern>
+    </rule>
+</ruleset>

@@ -58,7 +58,7 @@ function plugin_version_azurecost(): array
         'version'      => PLUGIN_AZURECOST_VERSION,
         'author'       => 'Marcos Aguiar',
         'license'      => 'MIT',
-        'homepage'     => '',
+        'homepage'     => 'https://github.com/maguiar72/glpi-azurecost',
         'requirements' => [
             'glpi' => ['min' => PLUGIN_AZURECOST_MIN_GLPI, 'max' => PLUGIN_AZURECOST_MAX_GLPI],
             'php'  => ['min' => '8.2', 'exts' => ['json' => ['required' => true]]],

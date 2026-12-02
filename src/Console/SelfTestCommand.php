@@ -622,9 +622,11 @@ class SelfTestCommand extends AbstractCommand
                 $keys = array_column(Query::budgetList(Query::currency()), 'k');
                 $cov = Query::coverage([]);
                 $refused = 0;
-                foreach ([static fn () => Query::saveBudget('*', 10.0), static fn () => Query::saveBudget('Other AWS', 10.0),
+                foreach (
+                    [static fn () => Query::saveBudget('*', 10.0), static fn () => Query::saveBudget('Other AWS', 10.0),
                     static fn () => Query::saveCommitment(0, 'x', 10.0, null, null), static fn () => Query::deleteCommitment(1),
-                    static fn () => Query::linkCommitment(1, 0)] as $try) {
+                    static fn () => Query::linkCommitment(1, 0)] as $try
+                ) {
                     try {
                         $try();
                     } catch (\InvalidArgumentException) {

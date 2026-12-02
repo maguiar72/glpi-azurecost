@@ -514,13 +514,15 @@ final class Query
         $links = Link::map();
         $compliance = ['checked' => 0, 'checked_v' => 0.0, 'ok' => 0, 'ok_v' => 0.0, 'unknown' => 0, 'inventory' => count($inventory),
             'tags' => array_fill_keys($mandatory, ['n' => 0, 'v' => 0.0])];
-        foreach (Db::select(
-            Db::RESOURCES,
-            ['resource', Db::agg('MAX', 'service', 'service'), Db::agg('MAX', 'resource_group', 'grp'), Db::agg('MAX', 'subscription', 'subscription'),
+        foreach (
+            Db::select(
+                Db::RESOURCES,
+                ['resource', Db::agg('MAX', 'service', 'service'), Db::agg('MAX', 'resource_group', 'grp'), Db::agg('MAX', 'subscription', 'subscription'),
                 Db::agg('MAX', 'provider', 'provider'), Db::agg('SUM', 'amount', 'v')],
-            $where,
-            ['GROUPBY' => ['resource', 'scope'], 'ORDER' => ['v DESC']]
-        ) as $r) {
+                $where,
+                ['GROUPBY' => ['resource', 'scope'], 'ORDER' => ['v DESC']]
+            ) as $r
+        ) {
             // every resource counts for the mandatory tags; only the first ones are listed
             $missing = self::missingTags($mandatory, $inventory[$r['resource']] ?? null);
             // Azure also bills things that are not resources (no ID starting with "/")
@@ -706,12 +708,14 @@ final class Query
             __('Resource group', 'azurecost'), __('Currency', 'azurecost'), __('Cost', 'azurecost'),
             __('Provider', 'azurecost'),
         ]];
-        foreach (Db::select(
-            Db::COSTS,
-            ['day', 'subscription', 'service', 'resource_group', 'currency', 'amount', 'provider'],
-            array_merge(self::filter($q), Db::between('day', $from, $to)),
-            ['ORDER' => ['day', 'subscription', 'service']]
-        ) as $r) {
+        foreach (
+            Db::select(
+                Db::COSTS,
+                ['day', 'subscription', 'service', 'resource_group', 'currency', 'amount', 'provider'],
+                array_merge(self::filter($q), Db::between('day', $from, $to)),
+                ['ORDER' => ['day', 'subscription', 'service']]
+            ) as $r
+        ) {
             $r['amount'] = rtrim(rtrim($r['amount'], '0'), '.');
             $r['provider'] = Focus::providerName($r['provider']);
             // names come from the cloud providers and imported files
