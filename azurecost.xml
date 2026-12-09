@@ -3,6 +3,7 @@
     <name>Azure Cost</name>
     <key>azurecost</key>
     <state>stable</state>
+    <logo>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/azurecost.png</logo>
     <description>
         <short>
             <en>Microsoft Azure cost dashboard inside GLPI.</en>
@@ -33,7 +34,7 @@ Painel dos gastos do Microsoft Azure dentro do GLPI, com dados do Azure Cost Man
     <download>https://github.com/maguiar72/glpi-azurecost/releases</download>
     <issues>https://github.com/maguiar72/glpi-azurecost/issues</issues>
     <readme>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/README.md</readme>
-    <changelog>https://github.com/maguiar72/glpi-azurecost/releases</changelog>
+    <changelog>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/CHANGELOG.md</changelog>
     <authors>
         <author>Marcos Aguiar</author>
     </authors>
@@ -84,7 +85,10 @@ Painel dos gastos do Microsoft Azure dentro do GLPI, com dados do Azure Cost Man
     <screenshots>
         <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/1-overview.png</screenshot>
         <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/2-breakdown.png</screenshot>
+        <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/3-variation.png</screenshot>
         <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/4-resources.png</screenshot>
         <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/5-budget.png</screenshot>
+        <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/6-savings.png</screenshot>
+        <screenshot>https://raw.githubusercontent.com/maguiar72/glpi-azurecost/main/docs/screenshots/7-collection.png</screenshot>
     </screenshots>
 </root>
