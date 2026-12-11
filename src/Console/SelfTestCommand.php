@@ -166,6 +166,20 @@ class SelfTestCommand extends AbstractCommand
             }
             return 'accepted';
         });
+        $this->check('contract: a commitment of another contract is neither re-linked nor unlinked', static function () use ($commitment, $cid) {
+            Query::linkCommitment($commitment, $cid);
+            $refused = 0;
+            foreach ([static fn () => Query::linkCommitment($commitment, 0, $cid + 1000), static fn () => Query::linkCommitment($commitment, $cid + 1000)] as $try) {
+                try {
+                    $try();
+                } catch (\InvalidArgumentException) {
+                    $refused++;
+                }
+            }
+            $kept = (int) Db::value(Db::COMMITMENTS, 'contracts_id', ['id' => $commitment]) === $cid;
+            Query::linkCommitment($commitment, 0, $cid);
+            return ($refused === 2 && $kept && (int) Db::value(Db::COMMITMENTS, 'contracts_id', ['id' => $commitment]) === 0) ?: 'unexpected link state';
+        });
         Query::deleteCommitment($commitment);
 
         $this->check('alerts: notification and template are installed', static fn () => countElementsInTable('glpi_notifications', ['itemtype' => Alert::class, 'event' => 'alert']) === 1
@@ -449,6 +463,7 @@ class SelfTestCommand extends AbstractCommand
                 $head . $aws . "AWS,2026-01-01,abc,1,USD,x,s,s,,{}\n",
                 $head . $aws . "AWS,2026-13-01,1,1,USD,x,s,s,,{}\n",
                 $head . $aws . "AWS,2026-01-01,1\n",
+                $head . $aws . "AWS,2026-01-01,1,1,USD," . str_repeat('x', 70000) . ",s,s,,{}\n",
                 "ProviderName,BilledCost\nAWS,1\n",
                 $head,
             ];

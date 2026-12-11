@@ -6,6 +6,14 @@ All notable changes to this plugin are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-11
+
+### Security
+- Commitments: from the "Azure Cost" tab of a contract, a commitment tied to another contract can no longer be
+  linked to this one or unlinked (a user who may edit one contract could change another contract's link).
+- FOCUS import: a line is read up to 64 KiB and a file up to 2 GiB after decompression, so a crafted `.gz` cannot
+  exhaust the memory of PHP.
+
 ## [0.7.1] - 2026-12-11
 
 ### Added

@@ -24,7 +24,7 @@ try {
     } elseif (isset($_POST['link'])) {
         Query::linkCommitment((int) ($_POST['commitment_id'] ?? 0), $contracts_id);
     } elseif (isset($_POST['unlink'])) {
-        Query::linkCommitment((int) ($_POST['commitment_id'] ?? 0), 0);
+        Query::linkCommitment((int) ($_POST['commitment_id'] ?? 0), 0, $contracts_id);
     }
 } catch (InvalidArgumentException $e) {
     Session::addMessageAfterRedirect(htmlescape($e->getMessage()), false, ERROR);

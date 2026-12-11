@@ -12,7 +12,7 @@ Dashboard of Microsoft Azure spending inside GLPI, built on Azure Cost Managemen
 - costs of other clouds (AWS, Google Cloud, …) imported from FOCUS files, with provider and currency filters;
 - coverage of the data collection, and CSV export.
 
-Status: **0.7.1 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
+Status: **0.7.2 — panel, collector with schedule, contract link and alerts.** Data is read from Azure by an automatic action of GLPI; it can
 also come from an import or from the demonstration data set (see the console commands).
 
 ## Screenshots

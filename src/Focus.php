@@ -14,6 +14,8 @@ use InvalidArgumentException;
 final class Focus
 {
     private const NAMES = ['azure' => 'Azure', 'aws' => 'AWS', 'gcp' => 'Google Cloud', 'oracle' => 'Oracle Cloud'];
+    private const MAX_LINE = 65536;           // bytes of one line
+    private const MAX_BYTES = 2147483648;     // bytes read from one file after decompression
     private const REQUIRED = ['ChargePeriodStart', 'BilledCost', 'BillingCurrency', 'ServiceName'];
 
     public static function provider(string $name): string
@@ -81,7 +83,7 @@ final class Focus
             if (!$in) {
                 $fail(0, __('file not readable', 'azurecost'));
             }
-            $first = (string) preg_replace('/^\xEF\xBB\xBF/', '', (string) fgets($in));
+            $first = (string) preg_replace('/^\xEF\xBB\xBF/', '', (string) fgets($in, self::MAX_LINE));
             $sep = substr_count($first, ';') > substr_count($first, ',') ? ';' : ',';
             $header = str_getcsv(rtrim($first, "\r\n"), $sep, '"', '');
             $col = array_flip(array_map(static fn ($c) => strtolower(trim((string) $c)), $header));
@@ -92,7 +94,10 @@ final class Focus
             if ($missing) {
                 $fail(1, sprintf(__('not a FOCUS file, missing columns: %s', 'azurecost'), implode(', ', $missing)));
             }
-            for ($line = 2; ($row = fgetcsv($in, null, $sep, '"', '')) !== false; $line++) {
+            for ($line = 2; ($row = fgetcsv($in, self::MAX_LINE, $sep, '"', '')) !== false; $line++) {
+                if (gztell($in) > self::MAX_BYTES) {
+                    $fail($line, __('file not readable', 'azurecost'));
+                }
                 if ($row === [null]) {
                     continue;
                 }

@@ -781,10 +781,19 @@ final class Query
     }
 
     /** Links a commitment to a GLPI contract ($contracts_id = 0 unlinks it). */
-    public static function linkCommitment(int $id, int $contracts_id): void
+    /**
+     * Links a commitment to a contract, or unlinks it ($contracts_id 0). $from_contract is the contract the caller
+     * acts from when unlinking: a commitment already tied to another contract is left alone.
+     */
+    public static function linkCommitment(int $id, int $contracts_id, int $from_contract = 0): void
     {
         Entities::requireFullAccess();
-        if (!Db::exists(Db::COMMITMENTS, ['id' => $id])) {
+        $current = Db::row(Db::COMMITMENTS, ['contracts_id'], ['id' => $id]);
+        if ($current === null) {
+            throw new InvalidArgumentException(__('Unknown commitment.', 'azurecost'));
+        }
+        $acting = $contracts_id > 0 ? $contracts_id : $from_contract;
+        if ($acting > 0 && (int) $current['contracts_id'] > 0 && (int) $current['contracts_id'] !== $acting) {
             throw new InvalidArgumentException(__('Unknown commitment.', 'azurecost'));
         }
         if ($contracts_id > 0 && !Db::exists('glpi_contracts', ['id' => $contracts_id])) {
