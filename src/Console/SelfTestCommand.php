@@ -219,7 +219,7 @@ class SelfTestCommand extends AbstractCommand
             Db::clear($table);
         }
         \Config::setConfigurationValues(Config::CONTEXT, [
-            'tenant' => 'fake.example', 'client_id' => 'fake-id', 'client_secret' => (new \GLPIKey())->encrypt('fake-secret'),
+            'tenant' => 'fake.example', 'client_id' => 'fake-id', 'client_secret' => 'fake-secret',
             'scopes' => '', 'tags' => 'system', 'backfill_months' => 3, 'refresh_days' => 35, 'request_pause' => 0,
             'collector_state' => '', 'collector_request' => '', 'alerts_enabled' => 0,
         ]);
@@ -336,7 +336,7 @@ class SelfTestCommand extends AbstractCommand
             $typed = (new Collector($fake, static fn (int $s) => null))->probe('typed.example', 'typed-id', 'typed-secret');
             $bad = (new Collector(static fn (string $m, string $u, array $h, ?string $b): array => ['status' => 401, 'headers' => [], 'body' => '{"error":"invalid_client"}'], static fn (int $s) => null))
                 ->probe('typed.example', 'typed-id', 'wrong');
-            \Config::setConfigurationValues(Config::CONTEXT, ['client_id' => 'fake-id', 'client_secret' => (new \GLPIKey())->encrypt('fake-secret')]);
+            \Config::setConfigurationValues(Config::CONTEXT, ['client_id' => 'fake-id', 'client_secret' => 'fake-secret']);
             return (!$empty['ok'] && $empty['stage'] === 'settings' && $typed['ok'] && !$bad['ok'] && $bad['stage'] === 'authentication'
                 && str_contains($bad['message'], 'invalid_client') && !str_contains($bad['message'], 'wrong') && $count(Db::COLLECTIONS) === $before)
                 ?: json_encode([$empty, $typed['ok'], $bad]);

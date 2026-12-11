@@ -6,11 +6,19 @@ All notable changes to this plugin are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-11
+
 ### Added
 - Plugin logo (`azurecost.png`) for the GLPI plugins directory.
 - `composer.json` and `.phpcs.xml`: `composer cs` checks the code against PSR-12 (the style of the GLPI core).
 - GitHub workflow (`.github/workflows/tests.yml`): PSR-12 check, and install, class loading, self-test and clean
   uninstall on a clean GLPI 11.0.12 and 12.0.2 (`ci/ensaio-publico.sh`, which needs only Docker).
+
+### Security
+- Budgets: saving or deleting the budget of a subscription is refused when a subscription with the same name is hidden
+  from the user by entity (budgets are keyed by name).
+- The Azure client secret is declared under `Hooks::SECURED_CONFIGS`, so `glpi:security:changekey` re-encrypts it on a
+  GLPI key rotation.
 
 ### Changed
 - `homepage` in `setup.php` now points to the project page.

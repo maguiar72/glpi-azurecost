@@ -40,6 +40,12 @@ Painel dos gastos do Microsoft Azure dentro do GLPI, com dados do Azure Cost Man
     </authors>
     <versions>
         <version>
+            <num>0.7.1</num>
+            <compatibility>~11.0</compatibility>
+            <compatibility>~12.0</compatibility>
+            <download_url>https://github.com/maguiar72/glpi-azurecost/releases/download/v0.7.1/azurecost-0.7.1.zip</download_url>
+        </version>
+        <version>
             <num>0.7.0</num>
             <compatibility>~11.0</compatibility>
             <compatibility>~12.0</compatibility>

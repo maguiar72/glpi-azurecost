@@ -137,7 +137,7 @@ final class Config
         // the secret is write-only: an empty field keeps the stored one
         $secret = is_string($input['client_secret'] ?? null) ? trim($input['client_secret']) : '';
         if ($secret !== '') {
-            $new['client_secret'] = (new \GLPIKey())->encrypt($secret);
+            $new['client_secret'] = $secret;   // the core encrypts it (Hooks::SECURED_CONFIGS)
         } elseif (!empty($input['client_secret_clear'])) {
             $new['client_secret'] = '';
         }

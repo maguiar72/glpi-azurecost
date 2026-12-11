@@ -19,7 +19,7 @@ use GlpiPlugin\Azurecost\ContractTab;
 use GlpiPlugin\Azurecost\Cost;
 use GlpiPlugin\Azurecost\ProfileTab;
 
-define('PLUGIN_AZURECOST_VERSION', '0.7.0');
+define('PLUGIN_AZURECOST_VERSION', '0.7.1');
 define('PLUGIN_AZURECOST_MIN_GLPI', '11.0.0');
 define('PLUGIN_AZURECOST_MAX_GLPI', '12.0.99');
 
@@ -30,6 +30,9 @@ function plugin_init_azurecost(): void
     if (defined(Hooks::class . '::CSRF_COMPLIANT')) {
         $PLUGIN_HOOKS[constant(Hooks::class . '::CSRF_COMPLIANT')]['azurecost'] = true;
     }
+
+    // lets glpi:security:changekey re-encrypt the secret on a key rotation (reads keep calling decrypt())
+    $PLUGIN_HOOKS[Hooks::SECURED_CONFIGS]['azurecost'] = ['client_secret'];
 
     $plugin = new Plugin();
     if (!$plugin->isActivated('azurecost')) {

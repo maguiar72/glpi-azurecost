@@ -741,6 +741,11 @@ final class Query
         } elseif (!Db::exists(Db::COSTS, array_merge(['subscription' => Db::lit($subscription)], Entities::criteria()))) {
             throw new InvalidArgumentException(__('Unknown subscription.', 'azurecost'));
         }
+        // budgets are keyed by name: refuse when a same-named subscription is hidden from the caller
+        if ($subscription !== '*' && ($hidden = Entities::hidden())
+            && Db::exists(Db::COSTS, ['subscription' => Db::lit($subscription), 'scope' => $hidden])) {
+            throw new InvalidArgumentException(__('Unknown subscription.', 'azurecost'));
+        }
         if ($amount === null) {
             Db::delete(Db::BUDGETS, ['subscription' => Db::lit($subscription)]);
             return;
